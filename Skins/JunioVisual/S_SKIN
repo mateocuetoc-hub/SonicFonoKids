@@ -1,0 +1,25 @@
+# Sonic FonoKids: apariencia de Junio Sonic.
+# Sprites: TrippleJaz y MotorRoach.
+
+name = fonojunio
+realname = Junio_Sonic
+hudname = SONIC
+
+ability = CA_THOK
+ability2 = CA2_SPINDASH
+
+normalspeed = 36
+runspeed = 28
+thrustfactor = 5
+accelstart = 96
+acceleration = 40
+jumpfactor = 1
+
+actionspd = 60
+mindash = 15
+maxdash = 70
+
+prefcolor = Cornflower
+supercolor = Gold
+flags = SF_HIRES|SF_FASTEDGE|SF_SUPER
+highresscale = 0.5
