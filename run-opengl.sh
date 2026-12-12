@@ -13,4 +13,5 @@ fi
 exec flatpak run org.srb2.SRB2 \
     -opengl \
     -file "$addon_path" \
-    -warp MAPA0
+    -warp MAPA0 \
+    +skin fonojunio

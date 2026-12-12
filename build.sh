@@ -50,6 +50,31 @@ python3 Tools/renombrar_mapa_wad.py \
 
 zip -qr "$BUILD_PK3" Lua SOC Sprites Sounds Music
 
+python3 - "$BUILD_PK3" <<'PY'
+import sys
+import zipfile
+from pathlib import Path
+
+carpeta = Path("Skins/JunioVisual")
+if not (carpeta / "S_SKIN").is_file():
+    raise SystemExit("Error: falta Skins/JunioVisual/S_SKIN.")
+
+archivos = sorted(
+    (p for p in carpeta.rglob("*") if p.is_file()),
+    key=lambda p: (
+        p.parent.as_posix(),
+        p.name not in ("S_SKIN", "S_SUPER"),
+        p.name,
+    ),
+)
+
+with zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED) as paquete:
+    for archivo in archivos:
+        paquete.write(archivo, archivo.as_posix())
+
+print(f"Junio visual: {len(archivos)} archivos incluidos.")
+PY
+
 (
     cd "$BUILD_DIR"
     zip -qr "$BUILD_PK3" Maps/MAPA0.wad

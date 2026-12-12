@@ -552,3 +552,14 @@ Los cambios de lógica deben probarse antes de publicarse. Guarda los respaldos 
 ---
 
 Proyecto estudiantil en desarrollo activo. El objetivo actual es convertir el bosquejo técnico en una demostración educativa clara, segura y presentable.
+
+### Apariencia de Junio Sonic
+
+FonoKids incluye los sprites de Junio Sonic con las habilidades
+normales de Sonic: Thok y SpinDash.
+
+Sprites dibujados por TrippleJaz e indexados, retocados e importados
+por MotorRoach. Adaptación basada en Junio Sonic 1.3 (Open Assets):
+https://mb.srb2.org/threads/junio-sonic.28511/
+
+Los scripts de las mecánicas adicionales no se incluyen.
