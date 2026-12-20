@@ -1276,8 +1276,13 @@ local function fonoJSONSeguro(valor)
     return texto
 end
 
-local function fonoMostrarJSON(player)
-    local porcentaje = fonoPorcentajeSeguro()
+local function fonoMostrarJSON(player, datos)
+    local sesion = datos or sesion
+    local porcentaje = 0
+
+    if sesion.intentos ~= nil and sesion.intentos > 0 then
+        porcentaje = (sesion.correctos * 100) / sesion.intentos
+    end
 
     CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
     CONS_Printf(player, "{")
@@ -3327,8 +3332,8 @@ addHook("HUD", function(v, player)
     v.fadeScreen(0xFF00, 16)
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
-    v.drawString(160, 100, "ENTER: COMENZAR AVENTURA", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 126, "6 ACTIVIDADES + JUEGO LIBRE", 0, "small-center")
+    v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 114, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
     v.drawString(160, 144, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
@@ -3948,6 +3953,10 @@ addHook("MapLoad", function()
     -- Un map manual cancela el recorrido anterior y deja listo el inicio normal.
     fonoReiniciarFlujo()
     iniciarSesion()
+
+    if gamemap == fonoFlujoSesion.mapaEducativo then
+        fonoBienvenidaIniciada = false
+    end
 end)
 
 addHook("GameQuit", function()
@@ -4173,11 +4182,33 @@ addHook("KeyDown", function(evento)
     end
 
     local nombreTecla = string.upper(tostring(evento.name or ""))
-    if nombreTecla ~= "ENTER" and nombreTecla ~= "KEY_ENTER" then return end
     if consoleplayer == nil then return end
 
+    if nombreTecla == "2"
+    or nombreTecla == "KEYPAD2"
+    or nombreTecla == "NUMPAD2" then
+
+        fonoBienvenidaIniciada = true
+        COM_BufInsertText(consoleplayer, "map MAPA1")
+
+        return true
+    end
+
+    if nombreTecla ~= "ENTER"
+    and nombreTecla ~= "KEY_ENTER"
+    and nombreTecla ~= "1"
+    and nombreTecla ~= "KEYPAD1"
+    and nombreTecla ~= "NUMPAD1" then
+        return
+    end
+
     fonoBienvenidaIniciada = true
-    COM_BufInsertText(consoleplayer, "fonoaventura Demo_001 no_registrada")
+
+    COM_BufInsertText(
+        consoleplayer,
+        "fonoaventura Demo_001 no_registrada"
+    )
+
     return true
 end)
 
@@ -4364,6 +4395,7 @@ function detectives.revisarMeta(player)
 
     sesion.meta_alcanzada = true
     sesion.confeti_inicio = leveltime
+    detectives.ultimaSesion = sesion
 
     CONS_Printf(player, "====================================")
     CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
@@ -4812,5 +4844,151 @@ addHook("MapLoad", function()
         end
 
     end
+
+end)
+
+
+-- =========================================
+-- MENU_FINAL_DETECTIVES
+-- =========================================
+
+function detectives.menuFinalVisible()
+
+    if gamemap ~= detectives.mapa then
+        return false
+    end
+
+    if detectives.activo ~= true
+    or sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil then
+        return false
+    end
+
+    return leveltime - sesion.confeti_inicio >= TICRATE * 5
+
+end
+
+-- Bloquear los controles de movimiento mientras
+-- el jugador selecciona una opcion del menu.
+
+addHook("PlayerCmd", function(player, cmd)
+
+    if not detectives.menuFinalVisible() then return end
+    if cmd == nil then return end
+
+    cmd.forwardmove = 0
+    cmd.sidemove = 0
+    cmd.buttons = 0
+
+end)
+
+-- Interfaz visual del menu.
+
+addHook("HUD", function(v, player)
+
+    if player == nil then return end
+    if menuactive == true then return end
+    if not detectives.menuFinalVisible() then return end
+
+    v.fadeScreen(0xFF00, 12)
+
+    v.drawString(
+        160, 35,
+        "MISION COMPLETADA!",
+        V_YELLOWMAP,
+        "center"
+    )
+
+    v.drawString(
+        160, 54,
+        "Excelente trabajo, detective!",
+        0,
+        "thin-center"
+    )
+
+    v.drawFill(45, 80, 230, 26, 31)
+
+    v.drawString(
+        160, 90,
+        "1 - REPETIR MISION",
+        V_YELLOWMAP,
+        "thin-center"
+    )
+
+    v.drawFill(45, 116, 230, 26, 31)
+
+    v.drawString(
+        160, 126,
+        "2 - VOLVER AL INICIO",
+        0,
+        "thin-center"
+    )
+
+    v.drawString(
+        160, 166,
+        "J - REPORTE JSON EN CONSOLA",
+        0,
+        "small-center"
+    )
+
+end, "game")
+
+-- Gestionar seleccion.
+
+addHook("KeyDown", function(evento)
+
+    if evento == nil or evento.repeated == true then return end
+    if menuactive == true then return end
+    if not detectives.menuFinalVisible() then return end
+
+    local player = consoleplayer
+
+    if player == nil then return end
+
+    local tecla = string.upper(tostring(evento.name or ""))
+
+    if tecla == "J" then
+        fonoMostrarJSON(player, detectives.ultimaSesion)
+        return true
+    end
+
+    local comando = nil
+
+    if tecla == "1" or tecla == "KEYPAD1" or tecla == "NUMPAD1" then
+        comando = "map MAPA1"
+
+    elseif tecla == "2" or tecla == "KEYPAD2" or tecla == "NUMPAD2" then
+        comando = "map MAPA0"
+    end
+
+    if comando == nil then return end
+
+    -- Evitar ejecutar varias transiciones inmediatamente.
+
+    if sesion.menu_accion_tic ~= nil
+    and leveltime - sesion.menu_accion_tic < TICRATE then
+        return true
+    end
+
+    sesion.menu_accion_tic = leveltime
+
+    COM_BufInsertText(player, comando)
+
+    return true
+
+end)
+
+-- Recuperar el ultimo reporte completado.
+
+COM_AddCommand("fonoultimojson", function(player)
+
+    if detectives.ultimaSesion == nil then
+
+        CONS_Printf(player, "Todavia no hay una mision completada.")
+        return
+
+    end
+
+    fonoMostrarJSON(player, detectives.ultimaSesion)
 
 end)
