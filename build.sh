@@ -52,7 +52,11 @@ python3 Tools/renombrar_mapa_wad.py \
 python3 Tools/generar_mapa_detectives.py --check Maps/MAPA1.wad
 cp -- Maps/MAPA1.wad "$BUILD_DIR/Maps/MAPA1.wad"
 
-zip -qr "$BUILD_PK3" Lua SOC Sprites Sounds Music
+test -f Flats/FNPAVE.png
+test -f Flats/FNPATH.png
+test -f Flats/FNCOURT.png
+test -f Textures/FNWALL.png
+zip -qr "$BUILD_PK3" Lua SOC Sprites Sounds Music Flats Textures
 
 python3 - "$BUILD_PK3" <<'PY'
 import sys

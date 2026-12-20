@@ -36,7 +36,7 @@ class PackageTests(unittest.TestCase):
         with zipfile.ZipFile(self.pk3) as package:
             self.assertIsNone(package.testzip())
             self.assertEqual([n for n in package.namelist() if n.endswith('.lua')], ['Lua/main.lua'])
-            for directory in ['Lua', 'SOC', 'Sprites', 'Sounds', 'Music']:
+            for directory in ['Lua', 'SOC', 'Sprites', 'Sounds', 'Music', 'Flats', 'Textures']:
                 for source in (self.repo / directory).rglob('*'):
                     if source.is_file():
                         self.assertEqual(package.read(source.relative_to(self.repo).as_posix()), source.read_bytes())

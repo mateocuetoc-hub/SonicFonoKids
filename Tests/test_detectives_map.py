@@ -152,6 +152,24 @@ class MapTests(unittest.TestCase):
         self.assertNotIn(211,self.reachable(False))
         self.assertEqual(self.reachable(True),set(self.tags))
 
+    def test_plaza_floor(self):
+        self.assertEqual(self.sectors[self.tags[205]][2], b"FNPAVE\0\0")
+        for tag in (201, 202, 203, 204):
+            self.assertEqual(self.sectors[self.tags[tag]][2], b"FNCOURT\0")
+
+    def test_connecting_paths(self):
+        for tag in (206,207,208):
+            self.assertEqual(self.sectors[self.tags[tag]][2], b"FNPATH\0\0")
+
+    def test_wall_style(self):
+        for line in self.lines:
+            front = self.sides[line[5]]
+            if line[6] == 0xffff:
+                self.assertEqual(front[4], b"FNWALL\0\0")
+            else:
+                self.assertEqual(front[2:4], (b"FNWALL\0\0",)*2)
+                self.assertEqual(self.sides[line[6]][2:4], (b"FNWALL\0\0",)*2)
+
     def test_celebration_stage(self):
         for tag, floor in [(211, 0), (212, 16), (213, 32)]:
             self.assertEqual(self.sectors[self.tags[tag]][:2], (floor, 320))

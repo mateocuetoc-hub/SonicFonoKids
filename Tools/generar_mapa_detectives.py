@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Maps/MAPA1.wad"
-WALL = "GFZROCK"
+WALL = "FNWALL"
 FLOOR = "GFZFLR02"
 SKY = "F_SKY1"
 
@@ -29,6 +29,7 @@ class Room:
     ceiling: int = 320
     ceiling_flat: str = SKY
     floor: int = 0
+    floor_flat: str = FLOOR
 
     @property
     def corners(self):
@@ -39,15 +40,15 @@ class Room:
 # The four corner areas are identical in size and have the same brightness.
 # Coordinates and tags are stable integration points for the next Lua phase.
 ROOMS = [
-    Room(-1152, -1152, -384, -384, 201, 255), # mano
+    Room(-1152, -1152, -384, -384, 201, 255, floor_flat="FNCOURT"), # mano
     Room(-384, -1152, 384, -384, 200, 240),   # start
-    Room(384, -1152, 1152, -384, 202, 255),  # pato
-    Room(-1152, -384, -384, 384, 206, 232),
-    Room(-384, -384, 384, 384, 205, 248),    # plaza
-    Room(384, -384, 1152, 384, 207, 232),
-    Room(-1152, 384, -384, 1152, 203, 255),  # barco
-    Room(-384, 384, 384, 1152, 208, 240),
-    Room(384, 384, 1152, 1152, 204, 255),    # mapa
+    Room(384, -1152, 1152, -384, 202, 255, floor_flat="FNCOURT"),  # pato
+    Room(-1152, -384, -384, 384, 206, 232, floor_flat="FNPATH"),
+    Room(-384, -384, 384, 384, 205, 248, floor_flat="FNPAVE"), # plaza
+    Room(384, -384, 1152, 384, 207, 232, floor_flat="FNPATH"),
+    Room(-1152, 384, -384, 1152, 203, 255, floor_flat="FNCOURT"),  # barco
+    Room(-384, 384, 384, 1152, 208, 240, floor_flat="FNPATH"),
+    Room(384, 384, 1152, 1152, 204, 255, floor_flat="FNCOURT"),    # mapa
     Room(-384, 1152, 384, 1408, 210, 224, 0, FLOOR), # closed gate
     Room(-384, 1408, 384, 1920, 211, 255),   # plaza final
     Room(-384, 1920, 384, 1984, 212, 232, floor=16), # escalon
@@ -136,7 +137,7 @@ def build_map():
                 (int(math.copysign(1,b[0]-a[0])) if b[0]!=a[0] else 0,
                  int(math.copysign(1,b[1]-a[1])) if b[1]!=a[1] else 0)]
             segs.append((start, end, angle, line_id, direction, 0))
-    sectors = [(r.floor, r.ceiling, name8(FLOOR), name8(r.ceiling_flat),
+    sectors = [(r.floor, r.ceiling, name8(r.floor_flat), name8(r.ceiling_flat),
                 r.light, 0, r.tag) for r in ROOMS]
     # A single Player 1 spawn, looking north towards the plaza.
     things = [(0, -768, 90, 1, 0)]

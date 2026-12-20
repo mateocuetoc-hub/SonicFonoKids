@@ -4668,3 +4668,149 @@ addHook("ThinkFrame", function()
     S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
 
 end)
+
+-- =========================================
+-- DECORACION_PARQUE_DETECTIVES
+-- =========================================
+
+freeslot(
+    "SPR_FPLM", "S_FONO_PALMERA", "MT_FONO_PALMERA",
+    "SPR_FFLR", "S_FONO_JARDINERA", "MT_FONO_JARDINERA"
+)
+
+states[S_FONO_PALMERA] = {
+    sprite = SPR_FPLM,
+    frame = A,
+    tics = -1,
+    nextstate = S_FONO_PALMERA
+}
+
+states[S_FONO_JARDINERA] = {
+    sprite = SPR_FFLR,
+    frame = A,
+    tics = -1,
+    nextstate = S_FONO_JARDINERA
+}
+
+mobjinfo[MT_FONO_PALMERA] = {
+    spawnstate = S_FONO_PALMERA,
+    radius = 16*FRACUNIT,
+    height = 192*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+mobjinfo[MT_FONO_JARDINERA] = {
+    spawnstate = S_FONO_JARDINERA,
+    radius = 16*FRACUNIT,
+    height = 48*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 205 then
+
+            local function decorar(x, y, tipo, ancho, alto)
+
+                local objeto = P_SpawnMobj(
+                    x*FRACUNIT,
+                    y*FRACUNIT,
+                    sector.floorheight,
+                    tipo
+                )
+
+                if objeto ~= nil and objeto.valid then
+                    objeto.renderflags = RF_ABSOLUTEOFFSETS
+                    objeto.spritexoffset = ancho*FRACUNIT
+                    objeto.spriteyoffset = alto*FRACUNIT
+                    objeto.scale = FRACUNIT
+                    objeto.tics = -1
+                end
+
+            end
+
+            for _, lado in ipairs({-1,1}) do
+                for _, y in ipairs({-280,280}) do
+
+                    decorar(
+                        lado*280,y,
+                        MT_FONO_PALMERA,72,192
+                    )
+
+                    decorar(
+                        lado*150,y,
+                        MT_FONO_JARDINERA,48,48
+                    )
+
+                end
+            end
+
+            print("Parque de Detectives decorado.")
+            break
+
+        end
+
+    end
+
+end)
+
+-- =========================================
+-- CARTEL_ENTRADA_DETECTIVES
+-- =========================================
+
+freeslot(
+    "SPR_FSGN",
+    "S_FONO_CARTEL",
+    "MT_FONO_CARTEL"
+)
+
+states[S_FONO_CARTEL] = {
+    sprite = SPR_FSGN,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_CARTEL
+}
+
+mobjinfo[MT_FONO_CARTEL] = {
+    spawnstate = S_FONO_CARTEL,
+    radius = 16*FRACUNIT,
+    height = 92*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 200 then
+
+            local cartel = P_SpawnMobj(
+                -230*FRACUNIT,
+                -540*FRACUNIT,
+                sector.floorheight,
+                MT_FONO_CARTEL
+            )
+
+            if cartel ~= nil and cartel.valid then
+
+                cartel.renderflags = RF_ABSOLUTEOFFSETS
+                cartel.spritexoffset = 78*FRACUNIT
+                cartel.spriteyoffset = 92*FRACUNIT
+                cartel.scale = FRACUNIT
+                cartel.tics = -1
+
+            end
+
+            break
+
+        end
+
+    end
+
+end)
