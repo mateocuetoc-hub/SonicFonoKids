@@ -958,7 +958,7 @@ local function fonoTextoHud(player)
     if gamemap == detectives.mapa
     and detectives.activo == true then
 
-        local progreso = tostring(sesion.correctos) .. "/2"
+        local progreso = tostring(sesion.correctos) .. "/" .. tostring(sesion.total_esperado)
 
         if #sesion.producciones_pendientes > 0 then
 
@@ -976,7 +976,7 @@ local function fonoTextoHud(player)
 
                 return "FELICITACIONES, DETECTIVE!",
                     "MISION COMPLETADA",
-                    "ENCONTRADOS: 2/2"
+                    "ENCONTRADOS: " .. progreso
 
             end
 
@@ -1001,7 +1001,7 @@ local function fonoTextoHud(player)
                 "ENCONTRADOS: " .. progreso
         end
 
-        return "BUSCA PALABRAS CON MA",
+        return "BUSCA PALABRAS CON " .. tostring(sesion.objetivo),
             "ENCONTRADOS: " .. progreso,
             "TOCA UNA IMAGEN"
 
@@ -3330,6 +3330,20 @@ addHook("HUD", function(v, player)
     if menuactive == true then return end
 
     v.fadeScreen(0xFF00, 16)
+
+    if detectives.menuSilabas == true then
+
+        v.drawString(160, 30, "DETECTIVES DE SONIDOS", V_YELLOWMAP, "center")
+        v.drawString(160, 52, "SELECCIONA UNA SILABA", 0, "thin-center")
+
+        v.drawString(160, 80, "1 - MA", V_YELLOWMAP, "center")
+        v.drawString(160, 102, "2 - PA", V_YELLOWMAP, "center")
+        v.drawString(160, 124, "3 - BA", V_YELLOWMAP, "center")
+        v.drawString(160, 146, "4 - ME", V_YELLOWMAP, "center")
+        v.drawString(160, 174, "0 - VOLVER", 0, "small-center")
+
+        return
+    end
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
     v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
@@ -4184,13 +4198,43 @@ addHook("KeyDown", function(evento)
     local nombreTecla = string.upper(tostring(evento.name or ""))
     if consoleplayer == nil then return end
 
-    if nombreTecla == "2"
-    or nombreTecla == "KEYPAD2"
-    or nombreTecla == "NUMPAD2" then
+    if detectives.menuSilabas == true then
+
+        if nombreTecla == "0"
+        or nombreTecla == "KEYPAD0"
+        or nombreTecla == "NUMPAD0" then
+
+            detectives.menuSilabas = false
+            return true
+        end
+
+        local opciones = {
+            ["1"] = "MA",
+            ["2"] = "PA",
+            ["3"] = "BA",
+            ["4"] = "ME"
+        }
+
+        local opcion = fonoTeclasProduccion[nombreTecla]
+
+        if opcion == nil or opciones[opcion] == nil then
+            return
+        end
+
+        detectives.silabaElegida = opciones[opcion]
+        detectives.menuSilabas = false
 
         fonoBienvenidaIniciada = true
         COM_BufInsertText(consoleplayer, "map MAPA1")
 
+        return true
+    end
+
+    if nombreTecla == "2"
+    or nombreTecla == "KEYPAD2"
+    or nombreTecla == "NUMPAD2" then
+
+        detectives.menuSilabas = true
         return true
     end
 
@@ -4302,11 +4346,34 @@ end)
 -- MISION 1: DETECTIVES DE SONIDOS
 -- ==========================================
 
-detectives.ronda = {
-    { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
-    { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
-    { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
-    { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+detectives.rondas = {
+    MA = {
+        { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
+        { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
+        { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
+        { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+    },
+
+    PA = {
+        { palabra = "mano", silaba = "MA", x = -768, y = -768 },
+        { palabra = "pato", silaba = "PA", x =  768, y = -768 },
+        { palabra = "pala", silaba = "PA", x = -768, y =  768 },
+        { palabra = "bala", silaba = "BA", x =  768, y =  768 }
+    },
+
+    BA = {
+        { palabra = "pato",  silaba = "PA",  x = -768, y = -768 },
+        { palabra = "barco", silaba = "BAR", x =  768, y = -768 },
+        { palabra = "bala",  silaba = "BA",  x = -768, y =  768 },
+        { palabra = "mano",  silaba = "MA",  x =  768, y =  768 }
+    },
+
+    ME = {
+        { palabra = "mapa", silaba = "MA", x = -768, y = -768 },
+        { palabra = "mesa", silaba = "ME", x =  768, y = -768 },
+        { palabra = "mano", silaba = "MA", x = -768, y =  768 },
+        { palabra = "pala", silaba = "PA", x =  768, y =  768 }
+    }
 }
 
 function detectives.tocar(objeto, player)
@@ -4478,17 +4545,31 @@ addHook("ThinkFrame", function()
         CONS_Printf(player, "ERROR: No se encontro la puerta 210.")
     end
 
-    objetivoActual = "MA"
+    local objetivo = detectives.silabaElegida or "MA"
+
+    if detectives.rondas[objetivo] == nil then
+        objetivo = "MA"
+    end
+
+    detectives.silabaElegida = objetivo
+
+    fonoConfigurarBancoPorSilaba(objetivo)
     iniciarSesion()
 
     sesion.actividad = "detectives_silaba_inicial"
-    sesion.objetivo = "MA"
-    sesion.total_esperado = 2
+    sesion.objetivo = objetivo
+    sesion.total_esperado = 0
+
+    for _, dato in ipairs(detectives.rondas[objetivo]) do
+        if dato.silaba == objetivo then
+            sesion.total_esperado = sesion.total_esperado + 1
+        end
+    end
     sesion.meta_alcanzada = false
 
     player.fono_hud_timer = 0
 
-    for _, dato in ipairs(detectives.ronda) do
+    for _, dato in ipairs(detectives.rondas[objetivo]) do
 
         local objeto = P_SpawnMobj(
             dato.x * FRACUNIT,
