@@ -77,6 +77,44 @@ local function fonoRegistrarComando(nombre, accion)
         end
         accion(player, ...)
     end)
+
+    COM_AddCommand("fonopuertaestado", function(player)
+
+        if gamemap ~= detectives.mapa then
+            CONS_Printf(player, "No estas en MAPA1.")
+            return
+        end
+
+        for sector in sectors.iterate do
+
+            if sector.tag == 210 then
+
+                CONS_Printf(player, "===== ESTADO DE LA PUERTA =====")
+
+                CONS_Printf(player, "Piso: "
+                    .. tostring(sector.floorheight / FRACUNIT))
+
+                CONS_Printf(player, "Techo: "
+                    .. tostring(sector.ceilingheight / FRACUNIT))
+
+                CONS_Printf(player, "Abierta: "
+                    .. tostring(detectives.puertaAbierta))
+
+                CONS_Printf(player, "Busqueda completada: "
+                    .. tostring(sesion.completado))
+
+                CONS_Printf(player, "Sector del jugador: "
+                    .. tostring(player.mo.subsector.sector.tag))
+
+                return
+
+            end
+
+        end
+
+        CONS_Printf(player, "No se encontro el sector 210.")
+
+    end)
 end
 
 print("====================================")
@@ -922,9 +960,38 @@ local function fonoTextoHud(player)
 
         local progreso = tostring(sesion.correctos) .. "/2"
 
+        if #sesion.producciones_pendientes > 0 then
+
+            local palabra = sesion.producciones_pendientes[1]
+
+            return "AHORA DI: " .. string.upper(palabra),
+                "ADULTO: REGISTRA 1-5",
+                "ENCONTRADOS: " .. progreso
+
+        end
+
         if sesion.completado == true then
-            return "BUSQUEDA COMPLETADA",
-                "ENCONTRADOS: " .. progreso, ""
+
+            if sesion.meta_alcanzada == true then
+
+                return "FELICITACIONES, DETECTIVE!",
+                    "MISION COMPLETADA",
+                    "ENCONTRADOS: 2/2"
+
+            end
+
+            if detectives.puertaAbierta == true then
+
+                return "BUSQUEDA COMPLETADA",
+                    "META DESBLOQUEADA",
+                    "VE HACIA LA PUERTA"
+
+            end
+
+            return "MUY BIEN!",
+                "ABRIENDO LA PUERTA...",
+                "ENCONTRADOS: " .. progreso
+
         end
 
         if player.fono_hud_timer ~= nil
@@ -1227,6 +1294,14 @@ local function fonoMostrarJSON(player)
     CONS_Printf(player, '  "ayudas_usadas": ' .. tostring(sesion.ayudas) .. ',')
     CONS_Printf(player, '  "porcentaje_logro": ' .. tostring(porcentaje) .. ',')
     CONS_Printf(player, '  "completado": ' .. tostring(sesion.completado == true) .. ',')
+
+    if sesion.actividad == "detectives_silaba_inicial" then
+
+        CONS_Printf(player, '  "meta_alcanzada": '
+            .. tostring(sesion.meta_alcanzada == true) .. ',')
+
+    end
+
     CONS_Printf(player, '  "advertencia": "Este reporte no constituye diagnostico fonoaudiologico.",')
     CONS_Printf(player, '  "errores_detalle": [')
 
@@ -1821,6 +1896,8 @@ end)
 fonoLimpiarObjetosActivos = function(player)
     detectives.activo = false
     detectives.objetos = {}
+    detectives.puerta = nil
+    detectives.puertaAbierta = false
 
     if fonoPares ~= nil then
         fonoPares.activo = false
@@ -3015,6 +3092,27 @@ fonoRegistrarProduccion = function(player, codigo, nota)
 
     CONS_Printf(player, "Produccion registrada: " .. string.upper(tostring(palabra)) .. " = " .. string.upper(resultado))
 
+    if gamemap == detectives.mapa
+    and detectives.activo == true then
+
+        if player ~= nil then
+            player.fono_hud_timer = 0
+        end
+
+        if sesion.correctos >= sesion.total_esperado
+        and #sesion.producciones_pendientes == 0 then
+
+            sesion.completado = true
+            sesion.tiempo_fin = leveltime
+
+            CONS_Printf(player, "Busqueda completada!")
+
+        end
+
+        return true
+
+    end
+
     if actividadPares == true then
         fonoPares.esperandoEvaluacion = false
         fonoPares.palabraObjetivo = nil
@@ -3090,10 +3188,15 @@ addHook("KeyDown", function(evento)
         return
     end
 
+    local esperandoPares = fonoPares ~= nil
+        and fonoPares.activo == true
+        and fonoPares.esperandoEvaluacion == true
+
+    local esperandoDetectives = gamemap == detectives.mapa
+        and detectives.activo == true
+
     if sesion == nil
-    or fonoPares == nil
-    or fonoPares.activo ~= true
-    or fonoPares.esperandoEvaluacion ~= true
+    or not (esperandoPares or esperandoDetectives)
     or sesion.producciones_pendientes == nil
     or #sesion.producciones_pendientes == 0 then
         return
@@ -3116,6 +3219,11 @@ addHook("KeyDown", function(evento)
 end)
 
 COM_AddCommand("fonoproducciondeshacer", function(player)
+    if gamemap == detectives.mapa then
+        CONS_Printf(player, "Deshacer no disponible en esta mision.")
+        return
+    end
+
     fonoAsegurarProducciones()
 
     if #sesion.producciones_detalle == 0 then
@@ -4174,6 +4282,7 @@ function detectives.tocar(objeto, player)
 
     if detectives.activo ~= true
     or sesion.completado == true
+    or #sesion.producciones_pendientes > 0
     or objeto.fono_contacto == true then
         return true
     end
@@ -4189,16 +4298,13 @@ function detectives.tocar(objeto, player)
 
         sesion.correctos = sesion.correctos + 1
 
+        fonoEncolarProduccion(dato.palabra)
+
         detectives.objetos[objeto] = nil
         P_RemoveMobj(objeto)
 
-        fonoSetHud(player, "MUY BIEN!",
-            string.upper(dato.palabra), TICRATE * 3)
-
-        if sesion.correctos >= 2 then
-            sesion.completado = true
-            sesion.tiempo_fin = leveltime
-        end
+        fonoSetHud(player, "AHORA DI:",
+            string.upper(dato.palabra), TICRATE * 60)
 
     else
 
@@ -4218,6 +4324,55 @@ function detectives.tocar(objeto, player)
 
 end
 
+function detectives.abrirPuerta()
+
+    if detectives.puertaAbierta == true then return end
+
+    local puerta = detectives.puerta
+
+    if puerta == nil or puerta.valid ~= true then
+        return
+    end
+
+    local altura = puerta.ceilingheight + 8 * FRACUNIT
+    local alturaFinal = 320 * FRACUNIT
+
+    if altura >= alturaFinal then
+
+        puerta.ceilingheight = alturaFinal
+        detectives.puertaAbierta = true
+
+    else
+
+        puerta.ceilingheight = altura
+
+    end
+
+end
+
+function detectives.revisarMeta(player)
+
+    if detectives.puertaAbierta ~= true
+    or sesion.completado ~= true
+    or sesion.meta_alcanzada == true then
+        return
+    end
+
+    local sector = fonoObtenerSectorJugador(player)
+
+    if sector ~= 211 then return end
+
+    sesion.meta_alcanzada = true
+
+    CONS_Printf(player, "====================================")
+    CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
+    CONS_Printf(player, "MISION COMPLETADA")
+    CONS_Printf(player, "====================================")
+
+    mostrarReporteDescriptivo(player)
+
+end
+
 addHook("ThinkFrame", function()
 
     if gamemap ~= detectives.mapa then return end
@@ -4230,6 +4385,14 @@ addHook("ThinkFrame", function()
     end
 
     if detectives.activo == true then
+
+        if sesion.completado == true
+        and #sesion.producciones_pendientes == 0 then
+
+            detectives.abrirPuerta()
+            detectives.revisarMeta(player)
+
+        end
 
         for objeto, _ in pairs(detectives.objetos) do
             if objeto.valid and objeto.fono_contacto == true then
@@ -4251,12 +4414,44 @@ addHook("ThinkFrame", function()
 
     detectives.activo = true
 
+    detectives.puerta = nil
+    detectives.puertaAbierta = false
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 210 then
+
+            detectives.puerta = sector
+
+            if sector.ceilingheight > sector.floorheight then
+
+                P_SetOrigin(player.mo, 0, -768 * FRACUNIT, 0)
+
+                player.mo.momx = 0
+                player.mo.momy = 0
+                player.mo.momz = 0
+
+                sector.ceilingheight = sector.floorheight
+
+            end
+
+            break
+
+        end
+
+    end
+
+    if detectives.puerta == nil then
+        CONS_Printf(player, "ERROR: No se encontro la puerta 210.")
+    end
+
     objetivoActual = "MA"
     iniciarSesion()
 
     sesion.actividad = "detectives_silaba_inicial"
     sesion.objetivo = "MA"
     sesion.total_esperado = 2
+    sesion.meta_alcanzada = false
 
     player.fono_hud_timer = 0
 
