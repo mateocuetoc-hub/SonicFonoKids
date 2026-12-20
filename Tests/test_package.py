@@ -36,7 +36,7 @@ class PackageTests(unittest.TestCase):
         with zipfile.ZipFile(self.pk3) as package:
             self.assertIsNone(package.testzip())
             self.assertEqual([n for n in package.namelist() if n.endswith('.lua')], ['Lua/main.lua'])
-            for directory in ['Lua', 'SOC', 'Sprites', 'Sounds', 'Music']:
+            for directory in ['Lua', 'SOC', 'Sprites', 'Sounds', 'Music', 'Flats', 'Textures']:
                 for source in (self.repo / directory).rglob('*'):
                     if source.is_file():
                         self.assertEqual(package.read(source.relative_to(self.repo).as_posix()), source.read_bytes())
@@ -53,6 +53,10 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(changed, 1)
             self.assertEqual(new, expected)
             self.assertNotIn('Maps/MAP01.wad', package.namelist())
+            self.assertEqual(package.read('Maps/MAPA1.wad'),
+                             (self.repo / 'Maps/MAPA1.wad').read_bytes())
+            self.assertEqual(package.read('SOC/mapa1.soc'),
+                             (self.repo / 'SOC/mapa1.soc').read_bytes())
             self.assertFalse(any(n.startswith('Tests/') for n in package.namelist()))
         self.assertEqual(list(self.folder.glob('.fono-build.*')), [])
         self.assertEqual(list(self.addons.glob('.SonicFonoKids.*')), [])
@@ -65,6 +69,15 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(self.pk3.read_bytes(), b'previous-pk3')
         self.assertEqual((self.addons / self.pk3.name).read_bytes(), b'previous-addon')
         self.assertEqual(list(self.folder.glob('.fono-build.*')), [])
+
+    def test_failed_detectives_map_keeps_previous_package(self):
+        self.pk3.write_bytes(b'previous-pk3')
+        (self.addons / self.pk3.name).write_bytes(b'previous-addon')
+        (self.repo / 'Maps/MAPA1.wad').write_bytes(b'invalid-wad')
+        result = self.build()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.pk3.read_bytes(), b'previous-pk3')
+        self.assertEqual((self.addons / self.pk3.name).read_bytes(), b'previous-addon')
 
     def test_reject_duplicate_lua_without_replacing_package(self):
         self.pk3.write_bytes(b'previous-pk3')

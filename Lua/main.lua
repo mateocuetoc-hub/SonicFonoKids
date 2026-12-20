@@ -18,6 +18,13 @@ local fonoLimpiarObjetosPares
 local fonoSetHud
 local fonoAplicarSpritePalabra
 local fonoConfigurarBancoPorSilaba
+
+local detectives = {
+    mapa = 101,
+    activo = false,
+    objetos = {}
+}
+
 local fonoBienvenidaIniciada = false
 
 local function fonoBienvenidaVisible()
@@ -69,6 +76,44 @@ local function fonoRegistrarComando(nombre, accion)
             end
         end
         accion(player, ...)
+    end)
+
+    COM_AddCommand("fonopuertaestado", function(player)
+
+        if gamemap ~= detectives.mapa then
+            CONS_Printf(player, "No estas en MAPA1.")
+            return
+        end
+
+        for sector in sectors.iterate do
+
+            if sector.tag == 210 then
+
+                CONS_Printf(player, "===== ESTADO DE LA PUERTA =====")
+
+                CONS_Printf(player, "Piso: "
+                    .. tostring(sector.floorheight / FRACUNIT))
+
+                CONS_Printf(player, "Techo: "
+                    .. tostring(sector.ceilingheight / FRACUNIT))
+
+                CONS_Printf(player, "Abierta: "
+                    .. tostring(detectives.puertaAbierta))
+
+                CONS_Printf(player, "Busqueda completada: "
+                    .. tostring(sesion.completado))
+
+                CONS_Printf(player, "Sector del jugador: "
+                    .. tostring(player.mo.subsector.sector.tag))
+
+                return
+
+            end
+
+        end
+
+        CONS_Printf(player, "No se encontro el sector 210.")
+
     end)
 end
 
@@ -657,6 +702,11 @@ local function procesarObjetoFono(special, toucher)
     end
 
     local player = toucher.player
+
+    if special.fono_detectives == true then
+        return detectives.tocar(special,player)
+    end
+
     local palabra = special.fono_palabra
 
     if palabra == nil then
@@ -905,6 +955,58 @@ end
 local FONO_HUD_ENTRADA = 12 -- Duracion en tics: aproximadamente 0,34 s.
 
 local function fonoTextoHud(player)
+    if gamemap == detectives.mapa
+    and detectives.activo == true then
+
+        local progreso = tostring(sesion.correctos) .. "/2"
+
+        if #sesion.producciones_pendientes > 0 then
+
+            local palabra = sesion.producciones_pendientes[1]
+
+            return "AHORA DI: " .. string.upper(palabra),
+                "ADULTO: REGISTRA 1-5",
+                "ENCONTRADOS: " .. progreso
+
+        end
+
+        if sesion.completado == true then
+
+            if sesion.meta_alcanzada == true then
+
+                return "FELICITACIONES, DETECTIVE!",
+                    "MISION COMPLETADA",
+                    "ENCONTRADOS: 2/2"
+
+            end
+
+            if detectives.puertaAbierta == true then
+
+                return "BUSQUEDA COMPLETADA",
+                    "META DESBLOQUEADA",
+                    "VE HACIA LA PUERTA"
+
+            end
+
+            return "MUY BIEN!",
+                "ABRIENDO LA PUERTA...",
+                "ENCONTRADOS: " .. progreso
+
+        end
+
+        if player.fono_hud_timer ~= nil
+        and player.fono_hud_timer > 0 then
+            return player.fono_hud_linea1 or "",
+                player.fono_hud_linea2 or "",
+                "ENCONTRADOS: " .. progreso
+        end
+
+        return "BUSCA PALABRAS CON MA",
+            "ENCONTRADOS: " .. progreso,
+            "TOCA UNA IMAGEN"
+
+    end
+
     if fonoFlujoSesion ~= nil then
         local fase = fonoFlujoSesion.fase
         if fase == "juego" or fase == "cambiando_juego"
@@ -1174,8 +1276,13 @@ local function fonoJSONSeguro(valor)
     return texto
 end
 
-local function fonoMostrarJSON(player)
-    local porcentaje = fonoPorcentajeSeguro()
+local function fonoMostrarJSON(player, datos)
+    local sesion = datos or sesion
+    local porcentaje = 0
+
+    if sesion.intentos ~= nil and sesion.intentos > 0 then
+        porcentaje = (sesion.correctos * 100) / sesion.intentos
+    end
 
     CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
     CONS_Printf(player, "{")
@@ -1192,6 +1299,14 @@ local function fonoMostrarJSON(player)
     CONS_Printf(player, '  "ayudas_usadas": ' .. tostring(sesion.ayudas) .. ',')
     CONS_Printf(player, '  "porcentaje_logro": ' .. tostring(porcentaje) .. ',')
     CONS_Printf(player, '  "completado": ' .. tostring(sesion.completado == true) .. ',')
+
+    if sesion.actividad == "detectives_silaba_inicial" then
+
+        CONS_Printf(player, '  "meta_alcanzada": '
+            .. tostring(sesion.meta_alcanzada == true) .. ',')
+
+    end
+
     CONS_Printf(player, '  "advertencia": "Este reporte no constituye diagnostico fonoaudiologico.",')
     CONS_Printf(player, '  "errores_detalle": [')
 
@@ -1784,6 +1899,11 @@ end)
 -- ================================
 
 fonoLimpiarObjetosActivos = function(player)
+    detectives.activo = false
+    detectives.objetos = {}
+    detectives.puerta = nil
+    detectives.puertaAbierta = false
+
     if fonoPares ~= nil then
         fonoPares.activo = false
         fonoLimpiarObjetosPares()
@@ -2977,6 +3097,27 @@ fonoRegistrarProduccion = function(player, codigo, nota)
 
     CONS_Printf(player, "Produccion registrada: " .. string.upper(tostring(palabra)) .. " = " .. string.upper(resultado))
 
+    if gamemap == detectives.mapa
+    and detectives.activo == true then
+
+        if player ~= nil then
+            player.fono_hud_timer = 0
+        end
+
+        if sesion.correctos >= sesion.total_esperado
+        and #sesion.producciones_pendientes == 0 then
+
+            sesion.completado = true
+            sesion.tiempo_fin = leveltime
+
+            CONS_Printf(player, "Busqueda completada!")
+
+        end
+
+        return true
+
+    end
+
     if actividadPares == true then
         fonoPares.esperandoEvaluacion = false
         fonoPares.palabraObjetivo = nil
@@ -3052,10 +3193,15 @@ addHook("KeyDown", function(evento)
         return
     end
 
+    local esperandoPares = fonoPares ~= nil
+        and fonoPares.activo == true
+        and fonoPares.esperandoEvaluacion == true
+
+    local esperandoDetectives = gamemap == detectives.mapa
+        and detectives.activo == true
+
     if sesion == nil
-    or fonoPares == nil
-    or fonoPares.activo ~= true
-    or fonoPares.esperandoEvaluacion ~= true
+    or not (esperandoPares or esperandoDetectives)
     or sesion.producciones_pendientes == nil
     or #sesion.producciones_pendientes == 0 then
         return
@@ -3078,6 +3224,11 @@ addHook("KeyDown", function(evento)
 end)
 
 COM_AddCommand("fonoproducciondeshacer", function(player)
+    if gamemap == detectives.mapa then
+        CONS_Printf(player, "Deshacer no disponible en esta mision.")
+        return
+    end
+
     fonoAsegurarProducciones()
 
     if #sesion.producciones_detalle == 0 then
@@ -3181,8 +3332,8 @@ addHook("HUD", function(v, player)
     v.fadeScreen(0xFF00, 16)
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
-    v.drawString(160, 100, "ENTER: COMENZAR AVENTURA", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 126, "6 ACTIVIDADES + JUEGO LIBRE", 0, "small-center")
+    v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 114, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
     v.drawString(160, 144, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
@@ -3802,6 +3953,10 @@ addHook("MapLoad", function()
     -- Un map manual cancela el recorrido anterior y deja listo el inicio normal.
     fonoReiniciarFlujo()
     iniciarSesion()
+
+    if gamemap == fonoFlujoSesion.mapaEducativo then
+        fonoBienvenidaIniciada = false
+    end
 end)
 
 addHook("GameQuit", function()
@@ -4027,11 +4182,33 @@ addHook("KeyDown", function(evento)
     end
 
     local nombreTecla = string.upper(tostring(evento.name or ""))
-    if nombreTecla ~= "ENTER" and nombreTecla ~= "KEY_ENTER" then return end
     if consoleplayer == nil then return end
 
+    if nombreTecla == "2"
+    or nombreTecla == "KEYPAD2"
+    or nombreTecla == "NUMPAD2" then
+
+        fonoBienvenidaIniciada = true
+        COM_BufInsertText(consoleplayer, "map MAPA1")
+
+        return true
+    end
+
+    if nombreTecla ~= "ENTER"
+    and nombreTecla ~= "KEY_ENTER"
+    and nombreTecla ~= "1"
+    and nombreTecla ~= "KEYPAD1"
+    and nombreTecla ~= "NUMPAD1" then
+        return
+    end
+
     fonoBienvenidaIniciada = true
-    COM_BufInsertText(consoleplayer, "fonoaventura Demo_001 no_registrada")
+
+    COM_BufInsertText(
+        consoleplayer,
+        "fonoaventura Demo_001 no_registrada"
+    )
+
     return true
 end)
 
@@ -4119,4 +4296,699 @@ COM_AddCommand("fonoaventuraayuda", function(player)
     CONS_Printf(player, "fonofinjuego  -> permite al adulto terminar antes")
     CONS_Printf(player, "fonoresumen   -> muestra el resumen de la aventura")
     CONS_Printf(player, "=======================================")
+end)
+
+-- ==========================================
+-- MISION 1: DETECTIVES DE SONIDOS
+-- ==========================================
+
+detectives.ronda = {
+    { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
+    { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
+    { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
+    { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+}
+
+function detectives.tocar(objeto, player)
+
+    if detectives.activo ~= true
+    or sesion.completado == true
+    or #sesion.producciones_pendientes > 0
+    or objeto.fono_contacto == true then
+        return true
+    end
+
+    local dato = detectives.objetos[objeto]
+
+    if dato == nil then return true end
+
+    objeto.fono_contacto = true
+    sesion.intentos = sesion.intentos + 1
+
+    if dato.silaba == sesion.objetivo then
+
+        sesion.correctos = sesion.correctos + 1
+
+        fonoEncolarProduccion(dato.palabra)
+
+        detectives.objetos[objeto] = nil
+        P_RemoveMobj(objeto)
+
+        fonoSetHud(player, "AHORA DI:",
+            string.upper(dato.palabra), TICRATE * 60)
+
+    else
+
+        sesion.errores = sesion.errores + 1
+
+        table.insert(sesion.errores_detalle, {
+            palabra = dato.palabra,
+            tipo = "distractor_fonologico"
+        })
+
+        fonoSetHud(player, "BUEN INTENTO!",
+            "SIGUE BUSCANDO", TICRATE * 2)
+
+    end
+
+    return true
+
+end
+
+function detectives.abrirPuerta()
+
+    if detectives.puertaAbierta == true then return end
+
+    local puerta = detectives.puerta
+
+    if puerta == nil or puerta.valid ~= true then
+        return
+    end
+
+    local altura = puerta.ceilingheight + 8 * FRACUNIT
+    local alturaFinal = 320 * FRACUNIT
+
+    if altura >= alturaFinal then
+
+        puerta.ceilingheight = alturaFinal
+        detectives.puertaAbierta = true
+
+    else
+
+        puerta.ceilingheight = altura
+
+    end
+
+end
+
+function detectives.revisarMeta(player)
+
+    if detectives.puertaAbierta ~= true
+    or sesion.completado ~= true
+    or sesion.meta_alcanzada == true then
+        return
+    end
+
+    local sector = fonoObtenerSectorJugador(player)
+
+    if sector ~= 211 then return end
+
+    sesion.meta_alcanzada = true
+    sesion.confeti_inicio = leveltime
+    detectives.ultimaSesion = sesion
+
+    CONS_Printf(player, "====================================")
+    CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
+    CONS_Printf(player, "MISION COMPLETADA")
+    CONS_Printf(player, "====================================")
+
+    mostrarReporteDescriptivo(player)
+
+end
+
+addHook("ThinkFrame", function()
+
+    if gamemap ~= detectives.mapa then return end
+
+    local player = consoleplayer
+
+    if player == nil or player.mo == nil
+    or player.mo.valid ~= true then
+        return
+    end
+
+    if detectives.activo == true then
+
+        if sesion.completado == true
+        and #sesion.producciones_pendientes == 0 then
+
+            detectives.abrirPuerta()
+            detectives.revisarMeta(player)
+
+        end
+
+        for objeto, _ in pairs(detectives.objetos) do
+            if objeto.valid and objeto.fono_contacto == true then
+
+                if player.mo.x - objeto.x > 80 * FRACUNIT
+                or objeto.x - player.mo.x > 80 * FRACUNIT
+                or player.mo.y - objeto.y > 80 * FRACUNIT
+                or objeto.y - player.mo.y > 80 * FRACUNIT then
+
+                    objeto.fono_contacto = false
+
+                end
+            end
+        end
+
+        return
+
+    end
+
+    detectives.activo = true
+
+    detectives.puerta = nil
+    detectives.puertaAbierta = false
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 210 then
+
+            detectives.puerta = sector
+
+            if sector.ceilingheight > sector.floorheight then
+
+                P_SetOrigin(player.mo, 0, -768 * FRACUNIT, 0)
+
+                player.mo.momx = 0
+                player.mo.momy = 0
+                player.mo.momz = 0
+
+                sector.ceilingheight = sector.floorheight
+
+            end
+
+            break
+
+        end
+
+    end
+
+    if detectives.puerta == nil then
+        CONS_Printf(player, "ERROR: No se encontro la puerta 210.")
+    end
+
+    objetivoActual = "MA"
+    iniciarSesion()
+
+    sesion.actividad = "detectives_silaba_inicial"
+    sesion.objetivo = "MA"
+    sesion.total_esperado = 2
+    sesion.meta_alcanzada = false
+
+    player.fono_hud_timer = 0
+
+    for _, dato in ipairs(detectives.ronda) do
+
+        local objeto = P_SpawnMobj(
+            dato.x * FRACUNIT,
+            dato.y * FRACUNIT,
+            36 * FRACUNIT,
+            MT_FONO_OBJETO
+        )
+
+        if objeto ~= nil and objeto.valid then
+
+            objeto.fono_palabra = dato.palabra
+            objeto.fono_detectives = true
+            objeto.fono_contacto = false
+
+            objetosFono[objeto] = dato.palabra
+            detectives.objetos[objeto] = dato
+
+            fonoAplicarSpritePalabra(objeto, dato.palabra)
+
+        end
+    end
+
+end)
+
+-- =========================================
+-- Decoracion: trofeo de Detectives de Sonidos
+-- =========================================
+
+freeslot(
+    "SPR_FTRP",
+    "S_FONO_TROFEO",
+    "MT_FONO_TROFEO"
+)
+
+states[S_FONO_TROFEO] = {
+    sprite = SPR_FTRP,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_TROFEO
+}
+
+mobjinfo[MT_FONO_TROFEO] = {
+    spawnstate = S_FONO_TROFEO,
+    radius = 32*FRACUNIT,
+    height = 96*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 213 then
+
+            local trofeo = P_SpawnMobj(
+                0,
+                2080*FRACUNIT,
+                sector.floorheight,
+                MT_FONO_TROFEO
+            )
+
+            if trofeo ~= nil and trofeo.valid then
+                trofeo.renderflags = RF_ABSOLUTEOFFSETS
+                trofeo.spritexoffset = 48*FRACUNIT
+                trofeo.spriteyoffset = 96*FRACUNIT
+                trofeo.scale = FRACUNIT
+                trofeo.tics = -1
+
+                print("Trofeo de celebracion creado.")
+            end
+
+            break
+
+        end
+
+    end
+
+end)
+
+-- =========================================
+-- Decoracion: estandartes de celebracion
+-- =========================================
+
+freeslot(
+    "SPR_FBNR",
+    "S_FONO_ESTANTARTE",
+    "MT_FONO_ESTANTARTE"
+)
+
+states[S_FONO_ESTANTARTE] = {
+    sprite = SPR_FBNR,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_ESTANTARTE
+}
+
+mobjinfo[MT_FONO_ESTANTARTE] = {
+    spawnstate = S_FONO_ESTANTARTE,
+    radius = 16*FRACUNIT,
+    height = 128*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 213 then
+
+            for _, x in ipairs({-240, 240}) do
+
+                local bandera = P_SpawnMobj(
+                    x*FRACUNIT,
+                    2080*FRACUNIT,
+                    sector.floorheight,
+                    MT_FONO_ESTANTARTE
+                )
+
+                if bandera ~= nil and bandera.valid then
+                    bandera.renderflags = RF_ABSOLUTEOFFSETS
+                    bandera.spritexoffset = 48*FRACUNIT
+                    bandera.spriteyoffset = 128*FRACUNIT
+                    bandera.scale = FRACUNIT
+                    bandera.tics = -1
+                end
+
+            end
+
+            print("Estandartes de celebracion creados.")
+            break
+
+        end
+
+    end
+
+end)
+
+
+-- =========================================
+-- HUD_CONFETI_DETECTIVES
+-- =========================================
+
+addHook("HUD", function(v, player)
+
+    if gamemap ~= 101 then return end
+    if player == nil then return end
+
+    if sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil then
+        return
+    end
+
+    local t = leveltime - sesion.confeti_inicio
+
+    if t < 0 or t >= TICRATE * 5 then
+        return
+    end
+
+    local colores = {35, 72, 112, 140, 168, 208}
+
+    for i = 1, 48 do
+
+        local velocidad = 1 + (i % 3)
+        local x = 6 + ((i * 17 + t * velocidad) % 59)
+        local y = ((i * 19 + t * velocidad) % 225) - 12
+
+        if i % 2 == 0 then
+            x = 314 - x
+        end
+
+        local color = colores[1 + (i % #colores)]
+        local ancho = 2 + (i % 4)
+        local alto = 2 + ((i + t) % 4)
+
+        if y >= 44 and y <= 174 then
+            v.drawFill(x, y, ancho, alto, color)
+        end
+
+    end
+
+end, "game")
+
+-- =========================================
+-- FANFARRIA_DETECTIVES
+-- =========================================
+
+freeslot("sfx_fnvict")
+
+addHook("ThinkFrame", function()
+
+    if gamemap ~= detectives.mapa then return end
+
+    if sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil
+    or sesion.fanfarria_reproducida == true then
+        return
+    end
+
+    local player = consoleplayer
+
+    if player == nil then return end
+
+    sesion.fanfarria_reproducida = true
+
+    S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
+
+end)
+
+-- =========================================
+-- DECORACION_PARQUE_DETECTIVES
+-- =========================================
+
+freeslot(
+    "SPR_FPLM", "S_FONO_PALMERA", "MT_FONO_PALMERA",
+    "SPR_FFLR", "S_FONO_JARDINERA", "MT_FONO_JARDINERA"
+)
+
+states[S_FONO_PALMERA] = {
+    sprite = SPR_FPLM,
+    frame = A,
+    tics = -1,
+    nextstate = S_FONO_PALMERA
+}
+
+states[S_FONO_JARDINERA] = {
+    sprite = SPR_FFLR,
+    frame = A,
+    tics = -1,
+    nextstate = S_FONO_JARDINERA
+}
+
+mobjinfo[MT_FONO_PALMERA] = {
+    spawnstate = S_FONO_PALMERA,
+    radius = 16*FRACUNIT,
+    height = 192*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+mobjinfo[MT_FONO_JARDINERA] = {
+    spawnstate = S_FONO_JARDINERA,
+    radius = 16*FRACUNIT,
+    height = 48*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 205 then
+
+            local function decorar(x, y, tipo, ancho, alto)
+
+                local objeto = P_SpawnMobj(
+                    x*FRACUNIT,
+                    y*FRACUNIT,
+                    sector.floorheight,
+                    tipo
+                )
+
+                if objeto ~= nil and objeto.valid then
+                    objeto.renderflags = RF_ABSOLUTEOFFSETS
+                    objeto.spritexoffset = ancho*FRACUNIT
+                    objeto.spriteyoffset = alto*FRACUNIT
+                    objeto.scale = FRACUNIT
+                    objeto.tics = -1
+                end
+
+            end
+
+            for _, lado in ipairs({-1,1}) do
+                for _, y in ipairs({-280,280}) do
+
+                    decorar(
+                        lado*280,y,
+                        MT_FONO_PALMERA,72,192
+                    )
+
+                    decorar(
+                        lado*150,y,
+                        MT_FONO_JARDINERA,48,48
+                    )
+
+                end
+            end
+
+            print("Parque de Detectives decorado.")
+            break
+
+        end
+
+    end
+
+end)
+
+-- =========================================
+-- CARTEL_ENTRADA_DETECTIVES
+-- =========================================
+
+freeslot(
+    "SPR_FSGN",
+    "S_FONO_CARTEL",
+    "MT_FONO_CARTEL"
+)
+
+states[S_FONO_CARTEL] = {
+    sprite = SPR_FSGN,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_CARTEL
+}
+
+mobjinfo[MT_FONO_CARTEL] = {
+    spawnstate = S_FONO_CARTEL,
+    radius = 16*FRACUNIT,
+    height = 92*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 200 then
+
+            local cartel = P_SpawnMobj(
+                -230*FRACUNIT,
+                -540*FRACUNIT,
+                sector.floorheight,
+                MT_FONO_CARTEL
+            )
+
+            if cartel ~= nil and cartel.valid then
+
+                cartel.renderflags = RF_ABSOLUTEOFFSETS
+                cartel.spritexoffset = 78*FRACUNIT
+                cartel.spriteyoffset = 92*FRACUNIT
+                cartel.scale = FRACUNIT
+                cartel.tics = -1
+
+            end
+
+            break
+
+        end
+
+    end
+
+end)
+
+
+-- =========================================
+-- MENU_FINAL_DETECTIVES
+-- =========================================
+
+function detectives.menuFinalVisible()
+
+    if gamemap ~= detectives.mapa then
+        return false
+    end
+
+    if detectives.activo ~= true
+    or sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil then
+        return false
+    end
+
+    return leveltime - sesion.confeti_inicio >= TICRATE * 5
+
+end
+
+-- Bloquear los controles de movimiento mientras
+-- el jugador selecciona una opcion del menu.
+
+addHook("PlayerCmd", function(player, cmd)
+
+    if not detectives.menuFinalVisible() then return end
+    if cmd == nil then return end
+
+    cmd.forwardmove = 0
+    cmd.sidemove = 0
+    cmd.buttons = 0
+
+end)
+
+-- Interfaz visual del menu.
+
+addHook("HUD", function(v, player)
+
+    if player == nil then return end
+    if menuactive == true then return end
+    if not detectives.menuFinalVisible() then return end
+
+    v.fadeScreen(0xFF00, 12)
+
+    v.drawString(
+        160, 35,
+        "MISION COMPLETADA!",
+        V_YELLOWMAP,
+        "center"
+    )
+
+    v.drawString(
+        160, 54,
+        "Excelente trabajo, detective!",
+        0,
+        "thin-center"
+    )
+
+    v.drawFill(45, 80, 230, 26, 31)
+
+    v.drawString(
+        160, 90,
+        "1 - REPETIR MISION",
+        V_YELLOWMAP,
+        "thin-center"
+    )
+
+    v.drawFill(45, 116, 230, 26, 31)
+
+    v.drawString(
+        160, 126,
+        "2 - VOLVER AL INICIO",
+        0,
+        "thin-center"
+    )
+
+    v.drawString(
+        160, 166,
+        "J - REPORTE JSON EN CONSOLA",
+        0,
+        "small-center"
+    )
+
+end, "game")
+
+-- Gestionar seleccion.
+
+addHook("KeyDown", function(evento)
+
+    if evento == nil or evento.repeated == true then return end
+    if menuactive == true then return end
+    if not detectives.menuFinalVisible() then return end
+
+    local player = consoleplayer
+
+    if player == nil then return end
+
+    local tecla = string.upper(tostring(evento.name or ""))
+
+    if tecla == "J" then
+        fonoMostrarJSON(player, detectives.ultimaSesion)
+        return true
+    end
+
+    local comando = nil
+
+    if tecla == "1" or tecla == "KEYPAD1" or tecla == "NUMPAD1" then
+        comando = "map MAPA1"
+
+    elseif tecla == "2" or tecla == "KEYPAD2" or tecla == "NUMPAD2" then
+        comando = "map MAPA0"
+    end
+
+    if comando == nil then return end
+
+    -- Evitar ejecutar varias transiciones inmediatamente.
+
+    if sesion.menu_accion_tic ~= nil
+    and leveltime - sesion.menu_accion_tic < TICRATE then
+        return true
+    end
+
+    sesion.menu_accion_tic = leveltime
+
+    COM_BufInsertText(player, comando)
+
+    return true
+
+end)
+
+-- Recuperar el ultimo reporte completado.
+
+COM_AddCommand("fonoultimojson", function(player)
+
+    if detectives.ultimaSesion == nil then
+
+        CONS_Printf(player, "Todavia no hay una mision completada.")
+        return
+
+    end
+
+    fonoMostrarJSON(player, detectives.ultimaSesion)
+
 end)
