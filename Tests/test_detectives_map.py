@@ -81,12 +81,44 @@ class MapTests(unittest.TestCase):
 
     def test_unique_tags_and_spawn(self):
         self.assertEqual(len(self.tags),13)
-        self.assertEqual(records(self.lumps,"THINGS","<hhhhh"), [(0,-768,90,1,0)])
+        things = records(self.lumps,"THINGS","<hhhhh")
+        self.assertEqual(things[0], (0,-768,90,1,0))
+        self.assertEqual(sum(t[3] == 1 for t in things), 1)
         self.assertEqual(self.tag_at(0,-768), 200)
         for x,y,tag in [(-768,-768,201),(768,-768,202),
                         (-768,768,203),(768,768,204),(0,0,205),
                         (0,1280,210),(0,1792,211),(0,1952,212),(0,2080,213)]:
             self.assertEqual(self.tag_at(x,y),tag)
+
+    def test_native_animated_scenery(self):
+        things = records(self.lumps,"THINGS","<hhhhh")[1:]
+        self.assertEqual(collections.Counter(t[3] for t in things),
+                         {800: 12, 801: 6})
+        self.assertEqual(len({(t[0],t[1]) for t in things}), 18)
+
+        zones = collections.Counter()
+
+        for x,y,angle,kind,flags in things:
+            self.assertEqual(flags, 0)
+            tag = self.tag_at(x,y)
+            zones[tag] += 1
+
+            top,bottom,left,right = self.bounds[
+                self.ss_sector.index(self.tags[tag])
+            ]
+
+            self.assertGreaterEqual(
+                min(x-left,right-x,y-bottom,top-y), 64
+            )
+
+            for tx,ty in [(0,-768),(-768,-768),(768,-768),
+                          (-768,768),(768,768),(0,1792)]:
+                self.assertGreaterEqual(
+                    (x-tx)**2+(y-ty)**2, 192**2
+                )
+
+        self.assertEqual(zones,
+            {200:2,201:3,202:3,203:3,204:3,211:4})
 
     def test_segs_and_closed_clockwise_subsectors(self):
         self.assertEqual(len(self.ss),len(self.sectors))

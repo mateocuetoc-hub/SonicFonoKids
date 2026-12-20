@@ -141,6 +141,25 @@ def build_map():
                 r.light, 0, r.tag) for r in ROOMS]
     # A single Player 1 spawn, looking north towards the plaza.
     things = [(0, -768, 90, 1, 0)]
+
+    # Decoraciones animadas nativas de SRB2.
+    # GFZ Flower = 800, Sunflower = 801.
+
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            things.extend([
+                (sx*1024, sy*1024, 0, 801, 0),
+                (sx*896, sy*1040, 0, 800, 0),
+                (sx*1040, sy*896, 0, 800, 0),
+            ])
+
+    # Entrada y plaza de celebracion.
+    for sx in (-1, 1):
+        things.extend([
+            (sx*300, -1024, 0, 800, 0),
+            (sx*280, 1520, 0, 800, 0),
+            (sx*280, 1810, 0, 801, 0),
+        ])
     lumps = [
         ("MAPA1", b""),
         ("THINGS", pack_records("<hhhhh", things)),

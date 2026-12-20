@@ -4474,6 +4474,8 @@ function detectives.tocar(objeto, player)
 
         sesion.correctos = sesion.correctos + 1
 
+        S_StartSoundAtVolume(nil, sfx_itemup, 140, player)
+
         fonoEncolarProduccion(dato.palabra)
 
         detectives.objetos[objeto] = nil
@@ -4485,6 +4487,8 @@ function detectives.tocar(objeto, player)
     else
 
         sesion.errores = sesion.errores + 1
+
+        S_StartSoundAtVolume(nil, sfx_radio, 140, player)
 
         table.insert(sesion.errores_detalle, {
             palabra = dato.palabra,
