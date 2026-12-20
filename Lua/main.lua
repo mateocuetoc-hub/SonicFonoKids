@@ -4363,6 +4363,7 @@ function detectives.revisarMeta(player)
     if sector ~= 211 then return end
 
     sesion.meta_alcanzada = true
+    sesion.confeti_inicio = leveltime
 
     CONS_Printf(player, "====================================")
     CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
@@ -4534,5 +4535,136 @@ addHook("MapLoad", function()
         end
 
     end
+
+end)
+
+-- =========================================
+-- Decoracion: estandartes de celebracion
+-- =========================================
+
+freeslot(
+    "SPR_FBNR",
+    "S_FONO_ESTANTARTE",
+    "MT_FONO_ESTANTARTE"
+)
+
+states[S_FONO_ESTANTARTE] = {
+    sprite = SPR_FBNR,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_ESTANTARTE
+}
+
+mobjinfo[MT_FONO_ESTANTARTE] = {
+    spawnstate = S_FONO_ESTANTARTE,
+    radius = 16*FRACUNIT,
+    height = 128*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 213 then
+
+            for _, x in ipairs({-240, 240}) do
+
+                local bandera = P_SpawnMobj(
+                    x*FRACUNIT,
+                    2080*FRACUNIT,
+                    sector.floorheight,
+                    MT_FONO_ESTANTARTE
+                )
+
+                if bandera ~= nil and bandera.valid then
+                    bandera.renderflags = RF_ABSOLUTEOFFSETS
+                    bandera.spritexoffset = 48*FRACUNIT
+                    bandera.spriteyoffset = 128*FRACUNIT
+                    bandera.scale = FRACUNIT
+                    bandera.tics = -1
+                end
+
+            end
+
+            print("Estandartes de celebracion creados.")
+            break
+
+        end
+
+    end
+
+end)
+
+
+-- =========================================
+-- HUD_CONFETI_DETECTIVES
+-- =========================================
+
+addHook("HUD", function(v, player)
+
+    if gamemap ~= 101 then return end
+    if player == nil then return end
+
+    if sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil then
+        return
+    end
+
+    local t = leveltime - sesion.confeti_inicio
+
+    if t < 0 or t >= TICRATE * 5 then
+        return
+    end
+
+    local colores = {35, 72, 112, 140, 168, 208}
+
+    for i = 1, 48 do
+
+        local velocidad = 1 + (i % 3)
+        local x = 6 + ((i * 17 + t * velocidad) % 59)
+        local y = ((i * 19 + t * velocidad) % 225) - 12
+
+        if i % 2 == 0 then
+            x = 314 - x
+        end
+
+        local color = colores[1 + (i % #colores)]
+        local ancho = 2 + (i % 4)
+        local alto = 2 + ((i + t) % 4)
+
+        if y >= 44 and y <= 174 then
+            v.drawFill(x, y, ancho, alto, color)
+        end
+
+    end
+
+end, "game")
+
+-- =========================================
+-- FANFARRIA_DETECTIVES
+-- =========================================
+
+freeslot("sfx_fnvict")
+
+addHook("ThinkFrame", function()
+
+    if gamemap ~= detectives.mapa then return end
+
+    if sesion.meta_alcanzada ~= true
+    or sesion.confeti_inicio == nil
+    or sesion.fanfarria_reproducida == true then
+        return
+    end
+
+    local player = consoleplayer
+
+    if player == nil then return end
+
+    sesion.fanfarria_reproducida = true
+
+    S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
 
 end)
