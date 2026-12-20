@@ -445,6 +445,8 @@ local function mostrarReporteDescriptivo(player)
         CONS_Printf(player, "Actividad: vocabulario - categoria " .. tostring(sesion.objetivo))
     elseif sesion.actividad ~= nil and string.find(tostring(sesion.actividad), "eleccion_pares") ~= nil then
         CONS_Printf(player, "Actividad: eleccion entre 2 opciones - silaba inicial " .. tostring(sesion.objetivo))
+    elseif sesion.actividad == "detectives_silaba_inicial" then
+        CONS_Printf(player, "Actividad: inicio de palabra " .. tostring(sesion.objetivo))
     else
         CONS_Printf(player, "Actividad: silaba inicial " .. tostring(sesion.objetivo))
     end
@@ -1001,7 +1003,7 @@ local function fonoTextoHud(player)
                 "ENCONTRADOS: " .. progreso
         end
 
-        return "BUSCA PALABRAS CON " .. tostring(sesion.objetivo),
+        return "EMPIEZAN CON " .. tostring(sesion.objetivo),
             "ENCONTRADOS: " .. progreso,
             "TOCA UNA IMAGEN"
 
@@ -3334,7 +3336,7 @@ addHook("HUD", function(v, player)
     if detectives.menuSilabas == true then
 
         v.drawString(160, 30, "DETECTIVES DE SONIDOS", V_YELLOWMAP, "center")
-        v.drawString(160, 52, "SELECCIONA UNA SILABA", 0, "thin-center")
+        v.drawString(160, 52, "ELIGE EL INICIO DE PALABRA", 0, "thin-center")
 
         v.drawString(160, 80, "1 - MA", V_YELLOWMAP, "center")
         v.drawString(160, 102, "2 - PA", V_YELLOWMAP, "center")
@@ -4376,6 +4378,82 @@ detectives.rondas = {
     }
 }
 
+-- Distribucion aleatoria de pictogramas.
+detectives.ultimasDistribuciones = {}
+
+function detectives.esObjetivo(dato, objetivo)
+    return string.sub(
+        string.upper(dato.palabra), 1, #objetivo
+    ) == objetivo
+end
+
+function detectives.crearRonda(objetivo)
+
+    local base = detectives.rondas[objetivo]
+    local orden = {}
+
+    for i, dato in ipairs(base) do
+        orden[i] = dato
+    end
+
+    -- Algoritmo Fisher-Yates.
+    for i = #orden, 2, -1 do
+        local j = P_RandomRange(1, i)
+        orden[i], orden[j] = orden[j], orden[i]
+    end
+
+    local function firma()
+        local resultado = ""
+
+        for _, dato in ipairs(orden) do
+            if detectives.esObjetivo(dato, objetivo) then
+                resultado = resultado .. "C"
+            else
+                resultado = resultado .. "D"
+            end
+        end
+
+        return resultado
+    end
+
+    -- Evitar repetir las posiciones correctas.
+    if firma() == detectives.ultimasDistribuciones[objetivo] then
+
+        local correctas = {}
+        local distractores = {}
+
+        for i, dato in ipairs(orden) do
+            if detectives.esObjetivo(dato, objetivo) then
+                table.insert(correctas, i)
+            else
+                table.insert(distractores, i)
+            end
+        end
+
+        if #correctas > 0 and #distractores > 0 then
+            local i = correctas[P_RandomRange(1, #correctas)]
+            local j = distractores[P_RandomRange(1, #distractores)]
+
+            orden[i], orden[j] = orden[j], orden[i]
+        end
+    end
+
+    detectives.ultimasDistribuciones[objetivo] = firma()
+
+    local ronda = {}
+
+    for i, dato in ipairs(orden) do
+        ronda[i] = {
+            palabra = dato.palabra,
+            silaba = dato.silaba,
+            x = base[i].x,
+            y = base[i].y
+        }
+    end
+
+    return ronda
+end
+
 function detectives.tocar(objeto, player)
 
     if detectives.activo ~= true
@@ -4392,7 +4470,7 @@ function detectives.tocar(objeto, player)
     objeto.fono_contacto = true
     sesion.intentos = sesion.intentos + 1
 
-    if dato.silaba == sesion.objetivo then
+    if detectives.esObjetivo(dato, sesion.objetivo) then
 
         sesion.correctos = sesion.correctos + 1
 
@@ -4561,7 +4639,7 @@ addHook("ThinkFrame", function()
     sesion.total_esperado = 0
 
     for _, dato in ipairs(detectives.rondas[objetivo]) do
-        if dato.silaba == objetivo then
+        if detectives.esObjetivo(dato, objetivo) then
             sesion.total_esperado = sesion.total_esperado + 1
         end
     end
@@ -4569,7 +4647,9 @@ addHook("ThinkFrame", function()
 
     player.fono_hud_timer = 0
 
-    for _, dato in ipairs(detectives.rondas[objetivo]) do
+    local ronda = detectives.crearRonda(objetivo)
+
+    for _, dato in ipairs(ronda) do
 
         local objeto = P_SpawnMobj(
             dato.x * FRACUNIT,
