@@ -28,6 +28,7 @@ class Room:
     light: int
     ceiling: int = 320
     ceiling_flat: str = SKY
+    floor: int = 0
 
     @property
     def corners(self):
@@ -48,7 +49,9 @@ ROOMS = [
     Room(-384, 384, 384, 1152, 208, 240),
     Room(384, 384, 1152, 1152, 204, 255),    # mapa
     Room(-384, 1152, 384, 1408, 210, 224, 0, FLOOR), # closed gate
-    Room(-384, 1408, 384, 2176, 211, 255),   # final
+    Room(-384, 1408, 384, 1920, 211, 255),   # plaza final
+    Room(-384, 1920, 384, 1984, 212, 232, floor=16), # escalon
+    Room(-384, 1984, 384, 2176, 213, 255, floor=32), # escenario
 ]
 
 def name8(name):
@@ -133,7 +136,7 @@ def build_map():
                 (int(math.copysign(1,b[0]-a[0])) if b[0]!=a[0] else 0,
                  int(math.copysign(1,b[1]-a[1])) if b[1]!=a[1] else 0)]
             segs.append((start, end, angle, line_id, direction, 0))
-    sectors = [(0, r.ceiling, name8(FLOOR), name8(r.ceiling_flat),
+    sectors = [(r.floor, r.ceiling, name8(FLOOR), name8(r.ceiling_flat),
                 r.light, 0, r.tag) for r in ROOMS]
     # A single Player 1 spawn, looking north towards the plaza.
     things = [(0, -768, 90, 1, 0)]

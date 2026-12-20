@@ -4479,3 +4479,60 @@ addHook("ThinkFrame", function()
     end
 
 end)
+
+-- =========================================
+-- Decoracion: trofeo de Detectives de Sonidos
+-- =========================================
+
+freeslot(
+    "SPR_FTRP",
+    "S_FONO_TROFEO",
+    "MT_FONO_TROFEO"
+)
+
+states[S_FONO_TROFEO] = {
+    sprite = SPR_FTRP,
+    frame = A|FF_FULLBRIGHT,
+    tics = -1,
+    nextstate = S_FONO_TROFEO
+}
+
+mobjinfo[MT_FONO_TROFEO] = {
+    spawnstate = S_FONO_TROFEO,
+    radius = 32*FRACUNIT,
+    height = 96*FRACUNIT,
+    flags = MF_NOGRAVITY
+}
+
+addHook("MapLoad", function()
+
+    if gamemap ~= 101 then return end
+
+    for sector in sectors.iterate do
+
+        if sector.tag == 213 then
+
+            local trofeo = P_SpawnMobj(
+                0,
+                2080*FRACUNIT,
+                sector.floorheight,
+                MT_FONO_TROFEO
+            )
+
+            if trofeo ~= nil and trofeo.valid then
+                trofeo.renderflags = RF_ABSOLUTEOFFSETS
+                trofeo.spritexoffset = 48*FRACUNIT
+                trofeo.spriteyoffset = 96*FRACUNIT
+                trofeo.scale = FRACUNIT
+                trofeo.tics = -1
+
+                print("Trofeo de celebracion creado.")
+            end
+
+            break
+
+        end
+
+    end
+
+end)

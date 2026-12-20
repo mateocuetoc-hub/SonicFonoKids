@@ -80,12 +80,12 @@ class MapTests(unittest.TestCase):
         return {self.sectors[i][-1] for i in seen}
 
     def test_unique_tags_and_spawn(self):
-        self.assertEqual(len(self.tags),11)
+        self.assertEqual(len(self.tags),13)
         self.assertEqual(records(self.lumps,"THINGS","<hhhhh"), [(0,-768,90,1,0)])
         self.assertEqual(self.tag_at(0,-768), 200)
         for x,y,tag in [(-768,-768,201),(768,-768,202),
                         (-768,768,203),(768,768,204),(0,0,205),
-                        (0,1280,210),(0,1792,211)]:
+                        (0,1280,210),(0,1792,211),(0,1952,212),(0,2080,213)]:
             self.assertEqual(self.tag_at(x,y),tag)
 
     def test_segs_and_closed_clockwise_subsectors(self):
@@ -151,6 +151,12 @@ class MapTests(unittest.TestCase):
         self.assertNotIn(210,self.reachable(False))
         self.assertNotIn(211,self.reachable(False))
         self.assertEqual(self.reachable(True),set(self.tags))
+
+    def test_celebration_stage(self):
+        for tag, floor in [(211, 0), (212, 16), (213, 32)]:
+            self.assertEqual(self.sectors[self.tags[tag]][:2], (floor, 320))
+            self.assertNotIn(tag, self.reachable(False))
+            self.assertIn(tag, self.reachable(True))
 
     def test_factory_reproduces_saved_map(self):
         name = "generar_mapa_detectives"
