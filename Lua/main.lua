@@ -18,6 +18,13 @@ local fonoLimpiarObjetosPares
 local fonoSetHud
 local fonoAplicarSpritePalabra
 local fonoConfigurarBancoPorSilaba
+
+local detectives = {
+    mapa = 101,
+    activo = false,
+    objetos = {}
+}
+
 local fonoBienvenidaIniciada = false
 
 local function fonoBienvenidaVisible()
@@ -657,6 +664,11 @@ local function procesarObjetoFono(special, toucher)
     end
 
     local player = toucher.player
+
+    if special.fono_detectives == true then
+        return detectives.tocar(special,player)
+    end
+
     local palabra = special.fono_palabra
 
     if palabra == nil then
@@ -905,6 +917,29 @@ end
 local FONO_HUD_ENTRADA = 12 -- Duracion en tics: aproximadamente 0,34 s.
 
 local function fonoTextoHud(player)
+    if gamemap == detectives.mapa
+    and detectives.activo == true then
+
+        local progreso = tostring(sesion.correctos) .. "/2"
+
+        if sesion.completado == true then
+            return "BUSQUEDA COMPLETADA",
+                "ENCONTRADOS: " .. progreso, ""
+        end
+
+        if player.fono_hud_timer ~= nil
+        and player.fono_hud_timer > 0 then
+            return player.fono_hud_linea1 or "",
+                player.fono_hud_linea2 or "",
+                "ENCONTRADOS: " .. progreso
+        end
+
+        return "BUSCA PALABRAS CON MA",
+            "ENCONTRADOS: " .. progreso,
+            "TOCA UNA IMAGEN"
+
+    end
+
     if fonoFlujoSesion ~= nil then
         local fase = fonoFlujoSesion.fase
         if fase == "juego" or fase == "cambiando_juego"
@@ -1784,6 +1819,9 @@ end)
 -- ================================
 
 fonoLimpiarObjetosActivos = function(player)
+    detectives.activo = false
+    detectives.objetos = {}
+
     if fonoPares ~= nil then
         fonoPares.activo = false
         fonoLimpiarObjetosPares()
@@ -4119,4 +4157,130 @@ COM_AddCommand("fonoaventuraayuda", function(player)
     CONS_Printf(player, "fonofinjuego  -> permite al adulto terminar antes")
     CONS_Printf(player, "fonoresumen   -> muestra el resumen de la aventura")
     CONS_Printf(player, "=======================================")
+end)
+
+-- ==========================================
+-- MISION 1: DETECTIVES DE SONIDOS
+-- ==========================================
+
+detectives.ronda = {
+    { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
+    { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
+    { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
+    { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+}
+
+function detectives.tocar(objeto, player)
+
+    if detectives.activo ~= true
+    or sesion.completado == true
+    or objeto.fono_contacto == true then
+        return true
+    end
+
+    local dato = detectives.objetos[objeto]
+
+    if dato == nil then return true end
+
+    objeto.fono_contacto = true
+    sesion.intentos = sesion.intentos + 1
+
+    if dato.silaba == sesion.objetivo then
+
+        sesion.correctos = sesion.correctos + 1
+
+        detectives.objetos[objeto] = nil
+        P_RemoveMobj(objeto)
+
+        fonoSetHud(player, "MUY BIEN!",
+            string.upper(dato.palabra), TICRATE * 3)
+
+        if sesion.correctos >= 2 then
+            sesion.completado = true
+            sesion.tiempo_fin = leveltime
+        end
+
+    else
+
+        sesion.errores = sesion.errores + 1
+
+        table.insert(sesion.errores_detalle, {
+            palabra = dato.palabra,
+            tipo = "distractor_fonologico"
+        })
+
+        fonoSetHud(player, "BUEN INTENTO!",
+            "SIGUE BUSCANDO", TICRATE * 2)
+
+    end
+
+    return true
+
+end
+
+addHook("ThinkFrame", function()
+
+    if gamemap ~= detectives.mapa then return end
+
+    local player = consoleplayer
+
+    if player == nil or player.mo == nil
+    or player.mo.valid ~= true then
+        return
+    end
+
+    if detectives.activo == true then
+
+        for objeto, _ in pairs(detectives.objetos) do
+            if objeto.valid and objeto.fono_contacto == true then
+
+                if player.mo.x - objeto.x > 80 * FRACUNIT
+                or objeto.x - player.mo.x > 80 * FRACUNIT
+                or player.mo.y - objeto.y > 80 * FRACUNIT
+                or objeto.y - player.mo.y > 80 * FRACUNIT then
+
+                    objeto.fono_contacto = false
+
+                end
+            end
+        end
+
+        return
+
+    end
+
+    detectives.activo = true
+
+    objetivoActual = "MA"
+    iniciarSesion()
+
+    sesion.actividad = "detectives_silaba_inicial"
+    sesion.objetivo = "MA"
+    sesion.total_esperado = 2
+
+    player.fono_hud_timer = 0
+
+    for _, dato in ipairs(detectives.ronda) do
+
+        local objeto = P_SpawnMobj(
+            dato.x * FRACUNIT,
+            dato.y * FRACUNIT,
+            36 * FRACUNIT,
+            MT_FONO_OBJETO
+        )
+
+        if objeto ~= nil and objeto.valid then
+
+            objeto.fono_palabra = dato.palabra
+            objeto.fono_detectives = true
+            objeto.fono_contacto = false
+
+            objetosFono[objeto] = dato.palabra
+            detectives.objetos[objeto] = dato
+
+            fonoAplicarSpritePalabra(objeto, dato.palabra)
+
+        end
+    end
+
 end)

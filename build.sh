@@ -48,6 +48,10 @@ python3 Tools/renombrar_mapa_wad.py \
     MAP01 \
     MAPA0
 
+# Add the original Detectives prototype without changing MAPA0.
+python3 Tools/generar_mapa_detectives.py --check Maps/MAPA1.wad
+cp -- Maps/MAPA1.wad "$BUILD_DIR/Maps/MAPA1.wad"
+
 zip -qr "$BUILD_PK3" Lua SOC Sprites Sounds Music
 
 python3 - "$BUILD_PK3" <<'PY'
@@ -77,7 +81,7 @@ PY
 
 (
     cd "$BUILD_DIR"
-    zip -qr "$BUILD_PK3" Maps/MAPA0.wad
+    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad
 )
 
 python3 - "$BUILD_PK3" <<'PY'
