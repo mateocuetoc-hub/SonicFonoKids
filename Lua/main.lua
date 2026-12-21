@@ -22,7 +22,8 @@ local fonoConfigurarBancoPorSilaba
 local detectives = {
     mapa = 101,
     activo = false,
-    objetos = {}
+    objetos = {},
+    ordenRecorrido = {"MA", "PA", "BA", "ME"}
 }
 
 local fonoBienvenidaIniciada = false
@@ -445,6 +446,8 @@ local function mostrarReporteDescriptivo(player)
         CONS_Printf(player, "Actividad: vocabulario - categoria " .. tostring(sesion.objetivo))
     elseif sesion.actividad ~= nil and string.find(tostring(sesion.actividad), "eleccion_pares") ~= nil then
         CONS_Printf(player, "Actividad: eleccion entre 2 opciones - silaba inicial " .. tostring(sesion.objetivo))
+    elseif sesion.actividad == "detectives_silaba_inicial" then
+        CONS_Printf(player, "Actividad: inicio de palabra " .. tostring(sesion.objetivo))
     else
         CONS_Printf(player, "Actividad: silaba inicial " .. tostring(sesion.objetivo))
     end
@@ -958,7 +961,13 @@ local function fonoTextoHud(player)
     if gamemap == detectives.mapa
     and detectives.activo == true then
 
-        local progreso = tostring(sesion.correctos) .. "/2"
+        local progreso = tostring(sesion.correctos) .. "/" .. tostring(sesion.total_esperado)
+
+        if detectives.recorrido ~= nil then
+            progreso = progreso .. " | RONDA "
+                .. tostring(detectives.recorrido.indice)
+                .. "/" .. tostring(#detectives.ordenRecorrido)
+        end
 
         if #sesion.producciones_pendientes > 0 then
 
@@ -976,7 +985,7 @@ local function fonoTextoHud(player)
 
                 return "FELICITACIONES, DETECTIVE!",
                     "MISION COMPLETADA",
-                    "ENCONTRADOS: 2/2"
+                    "ENCONTRADOS: " .. progreso
 
             end
 
@@ -1001,7 +1010,7 @@ local function fonoTextoHud(player)
                 "ENCONTRADOS: " .. progreso
         end
 
-        return "BUSCA PALABRAS CON MA",
+        return "EMPIEZAN CON " .. tostring(sesion.objetivo),
             "ENCONTRADOS: " .. progreso,
             "TOCA UNA IMAGEN"
 
@@ -1276,7 +1285,7 @@ local function fonoJSONSeguro(valor)
     return texto
 end
 
-local function fonoMostrarJSON(player, datos)
+local function fonoMostrarJSON(player, datos, interno)
     local sesion = datos or sesion
     local porcentaje = 0
 
@@ -1284,7 +1293,9 @@ local function fonoMostrarJSON(player, datos)
         porcentaje = (sesion.correctos * 100) / sesion.intentos
     end
 
-    CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    if interno ~= true then
+        CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    end
     CONS_Printf(player, "{")
     CONS_Printf(player, '  "proyecto": "Sonic FonoKids",')
     CONS_Printf(player, '  "tipo_reporte": "descriptivo_no_clinico",')
@@ -1356,8 +1367,60 @@ local function fonoMostrarJSON(player, datos)
 
     CONS_Printf(player, "  ]")
     CONS_Printf(player, "}")
+    if interno ~= true then
+        CONS_Printf(player, "========== COPIAR HASTA AQUI ==========")
+    end
+end
+
+function detectives.mostrarRecorridoJSON(player, reportes)
+
+    if reportes == nil or #reportes == 0 then
+        CONS_Printf(player, "No hay rondas completadas.")
+        return
+    end
+
+    local intentos, correctos, errores, ayudas = 0, 0, 0, 0
+
+    for _, r in ipairs(reportes) do
+        intentos = intentos + r.intentos
+        correctos = correctos + r.correctos
+        errores = errores + r.errores
+        ayudas = ayudas + r.ayudas
+    end
+
+    local logro = 0
+    if intentos > 0 then logro = correctos * 100 / intentos end
+
+    CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    CONS_Printf(player, "{")
+    CONS_Printf(player, '  "proyecto": "Sonic FonoKids",')
+    CONS_Printf(player, '  "actividad": "detectives_recorrido_completo",')
+    CONS_Printf(player, '  "tipo_reporte": "descriptivo_no_clinico",')
+    CONS_Printf(player, '  "rondas_completadas": ' .. tostring(#reportes) .. ',')
+    CONS_Printf(player, '  "rondas_esperadas": ' .. tostring(#detectives.ordenRecorrido) .. ',')
+    CONS_Printf(player, '  "intentos_totales": ' .. tostring(intentos) .. ',')
+    CONS_Printf(player, '  "respuestas_correctas": ' .. tostring(correctos) .. ',')
+    CONS_Printf(player, '  "errores": ' .. tostring(errores) .. ',')
+    CONS_Printf(player, '  "ayudas_usadas": ' .. tostring(ayudas) .. ',')
+    CONS_Printf(player, '  "porcentaje_logro": ' .. tostring(logro) .. ',')
+    CONS_Printf(player, '  "completado": '
+        .. tostring(#reportes == #detectives.ordenRecorrido) .. ',')
+    CONS_Printf(player, '  "advertencia": "No constituye diagnostico fonoaudiologico.",')
+    CONS_Printf(player, '  "rondas": [')
+
+    for i, r in ipairs(reportes) do
+        fonoMostrarJSON(player, r, true)
+        if i < #reportes then CONS_Printf(player, ",") end
+    end
+
+    CONS_Printf(player, "  ]")
+    CONS_Printf(player, "}")
     CONS_Printf(player, "========== COPIAR HASTA AQUI ==========")
 end
+
+COM_AddCommand("fonorecorridojson", function(player)
+    detectives.mostrarRecorridoJSON(player, detectives.ultimasRondas)
+end)
 
 COM_AddCommand("fonojson", function(player)
     fonoMostrarJSON(player)
@@ -3330,6 +3393,21 @@ addHook("HUD", function(v, player)
     if menuactive == true then return end
 
     v.fadeScreen(0xFF00, 16)
+
+    if detectives.menuSilabas == true then
+
+        v.drawString(160, 30, "DETECTIVES DE SONIDOS", V_YELLOWMAP, "center")
+        v.drawString(160, 52, "ELIGE EL INICIO DE PALABRA", 0, "thin-center")
+
+        v.drawString(160, 72, "1 - MA", V_YELLOWMAP, "center")
+        v.drawString(160, 90, "2 - PA", V_YELLOWMAP, "center")
+        v.drawString(160, 108, "3 - BA", V_YELLOWMAP, "center")
+        v.drawString(160, 126, "4 - ME", V_YELLOWMAP, "center")
+        v.drawString(160, 153, "5 - RECORRIDO COMPLETO", V_YELLOWMAP, "thin-center")
+        v.drawString(160, 177, "0 - VOLVER", 0, "small-center")
+
+        return
+    end
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
     v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
@@ -3536,6 +3614,7 @@ fonoReiniciarFlujo = function()
 
     fonoFlujoSesion.activo = false
     fonoFlujoSesion.fase = "inactiva"
+    fonoFlujoSesion.origenPremio = nil
     fonoFlujoSesion.indiceActividad = 0
     fonoFlujoSesion.resultados = {}
     fonoFlujoSesion.actividadCapturada = false
@@ -3830,22 +3909,32 @@ local function fonoIrAlJuegoLibre(player)
     G_ExitLevel()
 end
 
-local function fonoRegresarAlMapaEducativo(player, motivo, reiniciarActividades)
+local function fonoRegresarAlMapaEducativo(player, motivo)
+
     if fonoFlujoSesion.fase == "regresando"
     or fonoFlujoSesion.fase == "finalizada" then
         return
     end
 
-    fonoFlujoSesion.fase = "regresando"
-    fonoFlujoSesion.reiniciarActividadesAlVolver = reiniciarActividades == true
+    local destino = player or consoleplayer
+    if destino == nil then return end
 
-    if player ~= nil then
-        CONS_Printf(player, tostring(motivo or "Juego libre finalizado."))
-        CONS_Printf(player, "Regresando a Sonic FonoKids...")
+    fonoFlujoSesion.fase = "regresando"
+    fonoFlujoSesion.reiniciarActividadesAlVolver = false
+
+    CONS_Printf(destino, tostring(motivo or "Juego libre finalizado."))
+    CONS_Printf(destino, "Regresando al menu principal...")
+
+    if fonoFlujoSesion.origenPremio ~= "detectives"
+    and #fonoFlujoSesion.resultados > 0 then
+        fonoMostrarResumenAventura(destino)
     end
 
-    G_SetCustomExitVars(fonoFlujoSesion.mapaEducativo, 1)
-    G_ExitLevel()
+    detectives.menuSilabas = false
+    detectives.recorrido = nil
+    fonoBienvenidaIniciada = false
+
+    COM_BufInsertText(destino, "map MAPA0")
 end
 
 local revisarCierreActividadBaseAventura = revisarCierreActividad
@@ -3915,12 +4004,17 @@ addHook("ThinkFrame", function()
 
     if fonoFlujoSesion.tiempoJuegoRestante <= 0 then
         fonoRegresarAlMapaEducativo(consoleplayer,
-            "Tiempo terminado. ¡Muy bien!", true)
+            "Tiempo terminado. ¡Muy bien!")
     end
 end)
 
 addHook("MapLoad", function()
     fonoLimpiarObjetosActivos()
+
+    if gamemap ~= detectives.mapa then
+        detectives.recorrido = nil
+        detectives.menuSilabas = false
+    end
 
     if fonoFlujoSesion.fase == "cambiando_juego"
     and gamemap == fonoFlujoSesion.mapaJuego then
@@ -3932,14 +4026,17 @@ addHook("MapLoad", function()
 
     if fonoFlujoSesion.fase == "regresando"
     and gamemap == fonoFlujoSesion.mapaEducativo then
-        if fonoFlujoSesion.reiniciarActividadesAlVolver == true then
-            fonoFlujoSesion.fase = "reiniciando_educativa"
-        else
-            fonoFlujoSesion.fase = "finalizada"
-        end
 
-        fonoFlujoSesion.activo = false
-        fonoFlujoSesion.reporteFinalPendiente = true
+        local resultados = fonoFlujoSesion.resultados
+
+        fonoReiniciarFlujo()
+        fonoFlujoSesion.resultados = resultados
+        iniciarSesion()
+
+        detectives.recorrido = nil
+        detectives.menuSilabas = false
+        fonoBienvenidaIniciada = false
+
         return
     end
 
@@ -3960,6 +4057,8 @@ addHook("MapLoad", function()
 end)
 
 addHook("GameQuit", function()
+    detectives.recorrido = nil
+    detectives.menuSilabas = false
     fonoLimpiarObjetosActivos()
     fonoReiniciarFlujo()
     iniciarSesion()
@@ -4184,13 +4283,47 @@ addHook("KeyDown", function(evento)
     local nombreTecla = string.upper(tostring(evento.name or ""))
     if consoleplayer == nil then return end
 
-    if nombreTecla == "2"
-    or nombreTecla == "KEYPAD2"
-    or nombreTecla == "NUMPAD2" then
+    if detectives.menuSilabas == true then
+
+        if nombreTecla == "0"
+        or nombreTecla == "KEYPAD0"
+        or nombreTecla == "NUMPAD0" then
+
+            detectives.menuSilabas = false
+            return true
+        end
+
+        local opciones = {
+            ["1"] = "MA",
+            ["2"] = "PA",
+            ["3"] = "BA",
+            ["4"] = "ME"
+        }
+
+        local opcion = fonoTeclasProduccion[nombreTecla]
+
+        if opcion == "5" then
+            detectives.recorrido = {indice = 1, reportes = {}}
+            detectives.silabaElegida = detectives.ordenRecorrido[1]
+        elseif opcion ~= nil and opciones[opcion] ~= nil then
+            detectives.recorrido = nil
+            detectives.silabaElegida = opciones[opcion]
+        else
+            return
+        end
+        detectives.menuSilabas = false
 
         fonoBienvenidaIniciada = true
         COM_BufInsertText(consoleplayer, "map MAPA1")
 
+        return true
+    end
+
+    if nombreTecla == "2"
+    or nombreTecla == "KEYPAD2"
+    or nombreTecla == "NUMPAD2" then
+
+        detectives.menuSilabas = true
         return true
     end
 
@@ -4252,7 +4385,7 @@ COM_AddCommand("fonofinjuego", function(player)
     end
 
     fonoRegresarAlMapaEducativo(player,
-        "Juego libre finalizado por la persona adulta.", false)
+        "Juego libre finalizado por la persona adulta.")
 end)
 
 COM_AddCommand("fonoresumen", function(player)
@@ -4302,12 +4435,111 @@ end)
 -- MISION 1: DETECTIVES DE SONIDOS
 -- ==========================================
 
-detectives.ronda = {
-    { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
-    { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
-    { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
-    { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+detectives.rondas = {
+    MA = {
+        { palabra = "mano",  silaba = "MA",  x = -768, y = -768 },
+        { palabra = "pato",  silaba = "PA",  x =  768, y = -768 },
+        { palabra = "barco", silaba = "BAR", x = -768, y =  768 },
+        { palabra = "mapa",  silaba = "MA",  x =  768, y =  768 }
+    },
+
+    PA = {
+        { palabra = "mano", silaba = "MA", x = -768, y = -768 },
+        { palabra = "pato", silaba = "PA", x =  768, y = -768 },
+        { palabra = "pala", silaba = "PA", x = -768, y =  768 },
+        { palabra = "bala", silaba = "BA", x =  768, y =  768 }
+    },
+
+    BA = {
+        { palabra = "pato",  silaba = "PA",  x = -768, y = -768 },
+        { palabra = "barco", silaba = "BAR", x =  768, y = -768 },
+        { palabra = "bala",  silaba = "BA",  x = -768, y =  768 },
+        { palabra = "mano",  silaba = "MA",  x =  768, y =  768 }
+    },
+
+    ME = {
+        { palabra = "mapa", silaba = "MA", x = -768, y = -768 },
+        { palabra = "mesa", silaba = "ME", x =  768, y = -768 },
+        { palabra = "mano", silaba = "MA", x = -768, y =  768 },
+        { palabra = "pala", silaba = "PA", x =  768, y =  768 }
+    }
 }
+
+-- Distribucion aleatoria de pictogramas.
+detectives.ultimasDistribuciones = {}
+
+function detectives.esObjetivo(dato, objetivo)
+    return string.sub(
+        string.upper(dato.palabra), 1, #objetivo
+    ) == objetivo
+end
+
+function detectives.crearRonda(objetivo)
+
+    local base = detectives.rondas[objetivo]
+    local orden = {}
+
+    for i, dato in ipairs(base) do
+        orden[i] = dato
+    end
+
+    -- Algoritmo Fisher-Yates.
+    for i = #orden, 2, -1 do
+        local j = P_RandomRange(1, i)
+        orden[i], orden[j] = orden[j], orden[i]
+    end
+
+    local function firma()
+        local resultado = ""
+
+        for _, dato in ipairs(orden) do
+            if detectives.esObjetivo(dato, objetivo) then
+                resultado = resultado .. "C"
+            else
+                resultado = resultado .. "D"
+            end
+        end
+
+        return resultado
+    end
+
+    -- Evitar repetir las posiciones correctas.
+    if firma() == detectives.ultimasDistribuciones[objetivo] then
+
+        local correctas = {}
+        local distractores = {}
+
+        for i, dato in ipairs(orden) do
+            if detectives.esObjetivo(dato, objetivo) then
+                table.insert(correctas, i)
+            else
+                table.insert(distractores, i)
+            end
+        end
+
+        if #correctas > 0 and #distractores > 0 then
+            local i = correctas[P_RandomRange(1, #correctas)]
+            local j = distractores[P_RandomRange(1, #distractores)]
+
+            orden[i], orden[j] = orden[j], orden[i]
+        end
+    end
+
+    detectives.ultimasDistribuciones[objetivo] = firma()
+
+    local ronda = {}
+
+    for i, dato in ipairs(orden) do
+        ronda[i] = {
+            palabra = dato.palabra,
+            silaba = dato.silaba,
+            x = base[i].x,
+            y = base[i].y
+        }
+    end
+
+    return ronda
+end
 
 function detectives.tocar(objeto, player)
 
@@ -4325,9 +4557,11 @@ function detectives.tocar(objeto, player)
     objeto.fono_contacto = true
     sesion.intentos = sesion.intentos + 1
 
-    if dato.silaba == sesion.objetivo then
+    if detectives.esObjetivo(dato, sesion.objetivo) then
 
         sesion.correctos = sesion.correctos + 1
+
+        S_StartSoundAtVolume(nil, sfx_itemup, 140, player)
 
         fonoEncolarProduccion(dato.palabra)
 
@@ -4340,6 +4574,8 @@ function detectives.tocar(objeto, player)
     else
 
         sesion.errores = sesion.errores + 1
+
+        S_StartSoundAtVolume(nil, sfx_radio, 140, player)
 
         table.insert(sesion.errores_detalle, {
             palabra = dato.palabra,
@@ -4397,6 +4633,16 @@ function detectives.revisarMeta(player)
     sesion.confeti_inicio = leveltime
     detectives.ultimaSesion = sesion
 
+    if detectives.recorrido ~= nil then
+        local recorrido = detectives.recorrido
+        recorrido.reportes[recorrido.indice] = sesion
+        detectives.ultimasRondas = recorrido.reportes
+
+        CONS_Printf(player, "Ronda completada: "
+            .. tostring(recorrido.indice) .. "/"
+            .. tostring(#detectives.ordenRecorrido))
+    end
+
     CONS_Printf(player, "====================================")
     CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
     CONS_Printf(player, "MISION COMPLETADA")
@@ -4408,7 +4654,10 @@ end
 
 addHook("ThinkFrame", function()
 
-    if gamemap ~= detectives.mapa then return end
+    if gamemap ~= detectives.mapa
+    or fonoFlujoSesion.fase == "cambiando_juego"
+    or fonoFlujoSesion.fase == "juego"
+    or fonoFlujoSesion.fase == "regresando" then return end
 
     local player = consoleplayer
 
@@ -4478,17 +4727,33 @@ addHook("ThinkFrame", function()
         CONS_Printf(player, "ERROR: No se encontro la puerta 210.")
     end
 
-    objetivoActual = "MA"
+    local objetivo = detectives.silabaElegida or "MA"
+
+    if detectives.rondas[objetivo] == nil then
+        objetivo = "MA"
+    end
+
+    detectives.silabaElegida = objetivo
+
+    fonoConfigurarBancoPorSilaba(objetivo)
     iniciarSesion()
 
     sesion.actividad = "detectives_silaba_inicial"
-    sesion.objetivo = "MA"
-    sesion.total_esperado = 2
+    sesion.objetivo = objetivo
+    sesion.total_esperado = 0
+
+    for _, dato in ipairs(detectives.rondas[objetivo]) do
+        if detectives.esObjetivo(dato, objetivo) then
+            sesion.total_esperado = sesion.total_esperado + 1
+        end
+    end
     sesion.meta_alcanzada = false
 
     player.fono_hud_timer = 0
 
-    for _, dato in ipairs(detectives.ronda) do
+    local ronda = detectives.crearRonda(objetivo)
+
+    for _, dato in ipairs(ronda) do
 
         local objeto = P_SpawnMobj(
             dato.x * FRACUNIT,
@@ -4852,6 +5117,14 @@ end)
 -- MENU_FINAL_DETECTIVES
 -- =========================================
 
+function detectives.premioDisponible()
+    local recorrido = detectives.recorrido
+
+    return recorrido == nil
+        or (recorrido.indice == #detectives.ordenRecorrido
+        and #recorrido.reportes == #detectives.ordenRecorrido)
+end
+
 function detectives.menuFinalVisible()
 
     if gamemap ~= detectives.mapa then
@@ -4892,40 +5165,76 @@ addHook("HUD", function(v, player)
 
     v.fadeScreen(0xFF00, 12)
 
+    local titulo = "MISION COMPLETADA!"
+    local subtitulo = "Excelente trabajo, detective!"
+    local opcionUno = "1 - REPETIR MISION"
+
+    if detectives.recorrido ~= nil then
+        local indice = detectives.recorrido.indice
+
+        subtitulo = "RONDA " .. tostring(indice) .. "/"
+            .. tostring(#detectives.ordenRecorrido)
+            .. " - " .. detectives.ordenRecorrido[indice]
+
+        if indice < #detectives.ordenRecorrido then
+            titulo = "RONDA COMPLETADA!"
+            opcionUno = "1 - SIGUIENTE: " .. detectives.ordenRecorrido[indice + 1]
+        else
+            titulo = "RECORRIDO COMPLETADO!"
+            opcionUno = "1 - REPETIR RECORRIDO"
+        end
+    end
+
     v.drawString(
         160, 35,
-        "MISION COMPLETADA!",
+        titulo,
         V_YELLOWMAP,
         "center"
     )
 
     v.drawString(
         160, 54,
-        "Excelente trabajo, detective!",
+        subtitulo,
         0,
         "thin-center"
     )
 
-    v.drawFill(45, 80, 230, 26, 31)
+    v.drawFill(45, 71, 230, 22, 31)
 
     v.drawString(
-        160, 90,
-        "1 - REPETIR MISION",
+        160, 78,
+        opcionUno,
         V_YELLOWMAP,
         "thin-center"
     )
 
-    v.drawFill(45, 116, 230, 26, 31)
+    v.drawFill(45, 99, 230, 22, 31)
 
     v.drawString(
-        160, 126,
+        160, 106,
         "2 - VOLVER AL INICIO",
         0,
         "thin-center"
     )
 
+    if detectives.premioDisponible() then
+
+        local segundos = fonoFlujoSesion.duracionJuegoSegundos
+        local duracion = tostring(segundos) .. " S"
+
+        if segundos % 60 == 0 then
+            duracion = tostring(segundos / 60) .. " MIN"
+        end
+
+        v.drawFill(45, 127, 230, 22, 31)
+
+        v.drawString(160, 134,
+            "3 - JUEGO LIBRE (" .. duracion .. ")",
+            V_YELLOWMAP, "thin-center")
+    end
+
     v.drawString(
-        160, 166,
+        160, 173,
         "J - REPORTE JSON EN CONSOLA",
         0,
         "small-center"
@@ -4948,31 +5257,52 @@ addHook("KeyDown", function(evento)
     local tecla = string.upper(tostring(evento.name or ""))
 
     if tecla == "J" then
-        fonoMostrarJSON(player, detectives.ultimaSesion)
+        if detectives.recorrido ~= nil then
+            detectives.mostrarRecorridoJSON(player, detectives.recorrido.reportes)
+        else
+            fonoMostrarJSON(player, detectives.ultimaSesion)
+        end
         return true
     end
 
-    local comando = nil
+    local opcion = fonoTeclasProduccion[tecla]
 
-    if tecla == "1" or tecla == "KEYPAD1" or tecla == "NUMPAD1" then
-        comando = "map MAPA1"
+    if opcion ~= "1" and opcion ~= "2" and opcion ~= "3" then return end
 
-    elseif tecla == "2" or tecla == "KEYPAD2" or tecla == "NUMPAD2" then
-        comando = "map MAPA0"
-    end
-
-    if comando == nil then return end
-
-    -- Evitar ejecutar varias transiciones inmediatamente.
-
-    if sesion.menu_accion_tic ~= nil
-    and leveltime - sesion.menu_accion_tic < TICRATE then
+    if opcion == "3" and not detectives.premioDisponible() then
         return true
     end
 
+    if sesion.menu_accion_tic ~= nil then return true end
     sesion.menu_accion_tic = leveltime
 
-    COM_BufInsertText(player, comando)
+    if opcion == "3" then
+        fonoFlujoSesion.origenPremio = "detectives"
+        fonoFlujoSesion.activo = true
+
+        fonoIrAlJuegoLibre(player)
+        return true
+    end
+
+    if opcion == "1" then
+        if detectives.recorrido ~= nil then
+            local recorrido = detectives.recorrido
+
+            if recorrido.indice < #detectives.ordenRecorrido then
+                recorrido.indice = recorrido.indice + 1
+            else
+                detectives.recorrido = {indice = 1, reportes = {}}
+            end
+
+            detectives.silabaElegida =
+                detectives.ordenRecorrido[detectives.recorrido.indice]
+        end
+
+        COM_BufInsertText(player, "map MAPA1")
+    else
+        detectives.recorrido = nil
+        COM_BufInsertText(player, "map MAPA0")
+    end
 
     return true
 

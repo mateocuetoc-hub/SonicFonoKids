@@ -52,6 +52,12 @@ python3 Tools/renombrar_mapa_wad.py \
 python3 Tools/generar_mapa_detectives.py --check Maps/MAPA1.wad
 cp -- Maps/MAPA1.wad "$BUILD_DIR/Maps/MAPA1.wad"
 
+# Check the racing prototype before replacing any previously valid package.
+python3 Tools/generar_mapa_carreras.py --check Maps/MAPA2.wad
+cp -- Maps/MAPA2.wad "$BUILD_DIR/Maps/MAPA2.wad"
+test -s SOC/mapa2.soc
+test -s Music/O_FNK01.ogg
+
 test -f Flats/FNPAVE.png
 test -f Flats/FNPATH.png
 test -f Flats/FNCOURT.png
@@ -85,7 +91,7 @@ PY
 
 (
     cd "$BUILD_DIR"
-    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad
+    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad Maps/MAPA2.wad
 )
 
 python3 - "$BUILD_PK3" <<'PY'

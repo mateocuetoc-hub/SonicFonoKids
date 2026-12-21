@@ -57,6 +57,21 @@ class PackageTests(unittest.TestCase):
                              (self.repo / 'Maps/MAPA1.wad').read_bytes())
             self.assertEqual(package.read('SOC/mapa1.soc'),
                              (self.repo / 'SOC/mapa1.soc').read_bytes())
+            race = package.read('Maps/MAPA2.wad')
+            self.assertEqual(race, (self.repo / 'Maps/MAPA2.wad').read_bytes())
+            magic, count, offset = struct.unpack_from('<4sII', race)
+            self.assertEqual(magic, b'PWAD')
+            _, marker_size, marker = struct.unpack_from('<II8s', race, offset)
+            self.assertEqual((marker_size, marker), (0, b'MAPA2\0\0\0'))
+            self.assertEqual(count, 9)
+            self.assertEqual({n for n in package.namelist() if n.startswith('Maps/') and n.endswith('.wad')},
+                             {'Maps/MAPA0.wad', 'Maps/MAPA1.wad', 'Maps/MAPA2.wad'})
+            race_soc = package.read('SOC/mapa2.soc')
+            self.assertEqual(race_soc, (self.repo / 'SOC/mapa2.soc').read_bytes())
+            self.assertIn(b'LEVEL A2\n', race_soc)
+            self.assertIn(b'MUSIC = FNK01\n', race_soc)
+            self.assertIn(b'TYPEOFLEVEL = SINGLEPLAYER\n', race_soc)
+            self.assertIn('Music/O_FNK01.ogg', package.namelist())
             self.assertFalse(any(n.startswith('Tests/') for n in package.namelist()))
         self.assertEqual(list(self.folder.glob('.fono-build.*')), [])
         self.assertEqual(list(self.addons.glob('.SonicFonoKids.*')), [])
@@ -78,6 +93,29 @@ class PackageTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.pk3.read_bytes(), b'previous-pk3')
         self.assertEqual((self.addons / self.pk3.name).read_bytes(), b'previous-addon')
+
+    def test_failed_race_wad_generator_or_soc_keeps_previous_package(self):
+        failures = {
+            'Maps/MAPA2.wad': b'invalid-wad',
+            'Tools/generar_mapa_carreras.py': b'raise SystemExit(1)\n',
+            'SOC/mapa2.soc': b'',
+        }
+        for rel, bad in failures.items():
+            with self.subTest(resource=rel):
+                path = self.repo / rel
+                original = path.read_bytes()
+                self.pk3.write_bytes(b'previous-pk3')
+                (self.addons / self.pk3.name).write_bytes(b'previous-addon')
+                try:
+                    path.write_bytes(bad)
+                    result = self.build()
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertEqual(self.pk3.read_bytes(), b'previous-pk3')
+                    self.assertEqual((self.addons / self.pk3.name).read_bytes(), b'previous-addon')
+                    self.assertEqual(list(self.folder.glob('.fono-build.*')), [])
+                    self.assertEqual(list(self.addons.glob('.SonicFonoKids.*')), [])
+                finally:
+                    path.write_bytes(original)
 
     def test_reject_duplicate_lua_without_replacing_package(self):
         self.pk3.write_bytes(b'previous-pk3')
