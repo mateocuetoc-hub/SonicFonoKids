@@ -3614,6 +3614,7 @@ fonoReiniciarFlujo = function()
 
     fonoFlujoSesion.activo = false
     fonoFlujoSesion.fase = "inactiva"
+    fonoFlujoSesion.origenPremio = nil
     fonoFlujoSesion.indiceActividad = 0
     fonoFlujoSesion.resultados = {}
     fonoFlujoSesion.actividadCapturada = false
@@ -3916,10 +3917,20 @@ local function fonoRegresarAlMapaEducativo(player, motivo, reiniciarActividades)
 
     fonoFlujoSesion.fase = "regresando"
     fonoFlujoSesion.reiniciarActividadesAlVolver = reiniciarActividades == true
+        and fonoFlujoSesion.origenPremio ~= "detectives"
 
     if player ~= nil then
         CONS_Printf(player, tostring(motivo or "Juego libre finalizado."))
         CONS_Printf(player, "Regresando a Sonic FonoKids...")
+    end
+
+    if fonoFlujoSesion.origenPremio == "detectives" then
+        detectives.menuSilabas = false
+        detectives.recorrido = nil
+        fonoBienvenidaIniciada = false
+
+        COM_BufInsertText(player or consoleplayer, "map MAPA0")
+        return
     end
 
     G_SetCustomExitVars(fonoFlujoSesion.mapaEducativo, 1)
@@ -4015,6 +4026,14 @@ addHook("MapLoad", function()
 
     if fonoFlujoSesion.fase == "regresando"
     and gamemap == fonoFlujoSesion.mapaEducativo then
+
+        if fonoFlujoSesion.origenPremio == "detectives" then
+            fonoReiniciarFlujo()
+            iniciarSesion()
+            fonoBienvenidaIniciada = false
+            return
+        end
+
         if fonoFlujoSesion.reiniciarActividadesAlVolver == true then
             fonoFlujoSesion.fase = "reiniciando_educativa"
         else
@@ -4640,7 +4659,10 @@ end
 
 addHook("ThinkFrame", function()
 
-    if gamemap ~= detectives.mapa then return end
+    if gamemap ~= detectives.mapa
+    or fonoFlujoSesion.fase == "cambiando_juego"
+    or fonoFlujoSesion.fase == "juego"
+    or fonoFlujoSesion.fase == "regresando" then return end
 
     local player = consoleplayer
 
@@ -5100,6 +5122,14 @@ end)
 -- MENU_FINAL_DETECTIVES
 -- =========================================
 
+function detectives.premioDisponible()
+    local recorrido = detectives.recorrido
+
+    return recorrido == nil
+        or (recorrido.indice == #detectives.ordenRecorrido
+        and #recorrido.reportes == #detectives.ordenRecorrido)
+end
+
 function detectives.menuFinalVisible()
 
     if gamemap ~= detectives.mapa then
@@ -5174,26 +5204,42 @@ addHook("HUD", function(v, player)
         "thin-center"
     )
 
-    v.drawFill(45, 80, 230, 26, 31)
+    v.drawFill(45, 71, 230, 22, 31)
 
     v.drawString(
-        160, 90,
+        160, 78,
         opcionUno,
         V_YELLOWMAP,
         "thin-center"
     )
 
-    v.drawFill(45, 116, 230, 26, 31)
+    v.drawFill(45, 99, 230, 22, 31)
 
     v.drawString(
-        160, 126,
+        160, 106,
         "2 - VOLVER AL INICIO",
         0,
         "thin-center"
     )
 
+    if detectives.premioDisponible() then
+
+        local segundos = fonoFlujoSesion.duracionJuegoSegundos
+        local duracion = tostring(segundos) .. " S"
+
+        if segundos % 60 == 0 then
+            duracion = tostring(segundos / 60) .. " MIN"
+        end
+
+        v.drawFill(45, 127, 230, 22, 31)
+
+        v.drawString(160, 134,
+            "3 - JUEGO LIBRE (" .. duracion .. ")",
+            V_YELLOWMAP, "thin-center")
+    end
+
     v.drawString(
-        160, 166,
+        160, 173,
         "J - REPORTE JSON EN CONSOLA",
         0,
         "small-center"
@@ -5226,10 +5272,22 @@ addHook("KeyDown", function(evento)
 
     local opcion = fonoTeclasProduccion[tecla]
 
-    if opcion ~= "1" and opcion ~= "2" then return end
+    if opcion ~= "1" and opcion ~= "2" and opcion ~= "3" then return end
+
+    if opcion == "3" and not detectives.premioDisponible() then
+        return true
+    end
 
     if sesion.menu_accion_tic ~= nil then return true end
     sesion.menu_accion_tic = leveltime
+
+    if opcion == "3" then
+        fonoFlujoSesion.origenPremio = "detectives"
+        fonoFlujoSesion.activo = true
+
+        fonoIrAlJuegoLibre(player)
+        return true
+    end
 
     if opcion == "1" then
         if detectives.recorrido ~= nil then
