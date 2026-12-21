@@ -22,7 +22,8 @@ local fonoConfigurarBancoPorSilaba
 local detectives = {
     mapa = 101,
     activo = false,
-    objetos = {}
+    objetos = {},
+    ordenRecorrido = {"MA", "PA", "BA", "ME"}
 }
 
 local fonoBienvenidaIniciada = false
@@ -962,6 +963,12 @@ local function fonoTextoHud(player)
 
         local progreso = tostring(sesion.correctos) .. "/" .. tostring(sesion.total_esperado)
 
+        if detectives.recorrido ~= nil then
+            progreso = progreso .. " | RONDA "
+                .. tostring(detectives.recorrido.indice)
+                .. "/" .. tostring(#detectives.ordenRecorrido)
+        end
+
         if #sesion.producciones_pendientes > 0 then
 
             local palabra = sesion.producciones_pendientes[1]
@@ -1278,7 +1285,7 @@ local function fonoJSONSeguro(valor)
     return texto
 end
 
-local function fonoMostrarJSON(player, datos)
+local function fonoMostrarJSON(player, datos, interno)
     local sesion = datos or sesion
     local porcentaje = 0
 
@@ -1286,7 +1293,9 @@ local function fonoMostrarJSON(player, datos)
         porcentaje = (sesion.correctos * 100) / sesion.intentos
     end
 
-    CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    if interno ~= true then
+        CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    end
     CONS_Printf(player, "{")
     CONS_Printf(player, '  "proyecto": "Sonic FonoKids",')
     CONS_Printf(player, '  "tipo_reporte": "descriptivo_no_clinico",')
@@ -1358,8 +1367,60 @@ local function fonoMostrarJSON(player, datos)
 
     CONS_Printf(player, "  ]")
     CONS_Printf(player, "}")
+    if interno ~= true then
+        CONS_Printf(player, "========== COPIAR HASTA AQUI ==========")
+    end
+end
+
+function detectives.mostrarRecorridoJSON(player, reportes)
+
+    if reportes == nil or #reportes == 0 then
+        CONS_Printf(player, "No hay rondas completadas.")
+        return
+    end
+
+    local intentos, correctos, errores, ayudas = 0, 0, 0, 0
+
+    for _, r in ipairs(reportes) do
+        intentos = intentos + r.intentos
+        correctos = correctos + r.correctos
+        errores = errores + r.errores
+        ayudas = ayudas + r.ayudas
+    end
+
+    local logro = 0
+    if intentos > 0 then logro = correctos * 100 / intentos end
+
+    CONS_Printf(player, "========== COPIAR DESDE AQUI ==========")
+    CONS_Printf(player, "{")
+    CONS_Printf(player, '  "proyecto": "Sonic FonoKids",')
+    CONS_Printf(player, '  "actividad": "detectives_recorrido_completo",')
+    CONS_Printf(player, '  "tipo_reporte": "descriptivo_no_clinico",')
+    CONS_Printf(player, '  "rondas_completadas": ' .. tostring(#reportes) .. ',')
+    CONS_Printf(player, '  "rondas_esperadas": ' .. tostring(#detectives.ordenRecorrido) .. ',')
+    CONS_Printf(player, '  "intentos_totales": ' .. tostring(intentos) .. ',')
+    CONS_Printf(player, '  "respuestas_correctas": ' .. tostring(correctos) .. ',')
+    CONS_Printf(player, '  "errores": ' .. tostring(errores) .. ',')
+    CONS_Printf(player, '  "ayudas_usadas": ' .. tostring(ayudas) .. ',')
+    CONS_Printf(player, '  "porcentaje_logro": ' .. tostring(logro) .. ',')
+    CONS_Printf(player, '  "completado": '
+        .. tostring(#reportes == #detectives.ordenRecorrido) .. ',')
+    CONS_Printf(player, '  "advertencia": "No constituye diagnostico fonoaudiologico.",')
+    CONS_Printf(player, '  "rondas": [')
+
+    for i, r in ipairs(reportes) do
+        fonoMostrarJSON(player, r, true)
+        if i < #reportes then CONS_Printf(player, ",") end
+    end
+
+    CONS_Printf(player, "  ]")
+    CONS_Printf(player, "}")
     CONS_Printf(player, "========== COPIAR HASTA AQUI ==========")
 end
+
+COM_AddCommand("fonorecorridojson", function(player)
+    detectives.mostrarRecorridoJSON(player, detectives.ultimasRondas)
+end)
 
 COM_AddCommand("fonojson", function(player)
     fonoMostrarJSON(player)
@@ -3338,11 +3399,12 @@ addHook("HUD", function(v, player)
         v.drawString(160, 30, "DETECTIVES DE SONIDOS", V_YELLOWMAP, "center")
         v.drawString(160, 52, "ELIGE EL INICIO DE PALABRA", 0, "thin-center")
 
-        v.drawString(160, 80, "1 - MA", V_YELLOWMAP, "center")
-        v.drawString(160, 102, "2 - PA", V_YELLOWMAP, "center")
-        v.drawString(160, 124, "3 - BA", V_YELLOWMAP, "center")
-        v.drawString(160, 146, "4 - ME", V_YELLOWMAP, "center")
-        v.drawString(160, 174, "0 - VOLVER", 0, "small-center")
+        v.drawString(160, 72, "1 - MA", V_YELLOWMAP, "center")
+        v.drawString(160, 90, "2 - PA", V_YELLOWMAP, "center")
+        v.drawString(160, 108, "3 - BA", V_YELLOWMAP, "center")
+        v.drawString(160, 126, "4 - ME", V_YELLOWMAP, "center")
+        v.drawString(160, 153, "5 - RECORRIDO COMPLETO", V_YELLOWMAP, "thin-center")
+        v.drawString(160, 177, "0 - VOLVER", 0, "small-center")
 
         return
     end
@@ -3938,6 +4000,11 @@ end)
 addHook("MapLoad", function()
     fonoLimpiarObjetosActivos()
 
+    if gamemap ~= detectives.mapa then
+        detectives.recorrido = nil
+        detectives.menuSilabas = false
+    end
+
     if fonoFlujoSesion.fase == "cambiando_juego"
     and gamemap == fonoFlujoSesion.mapaJuego then
         fonoFlujoSesion.fase = "juego"
@@ -3976,6 +4043,8 @@ addHook("MapLoad", function()
 end)
 
 addHook("GameQuit", function()
+    detectives.recorrido = nil
+    detectives.menuSilabas = false
     fonoLimpiarObjetosActivos()
     fonoReiniciarFlujo()
     iniciarSesion()
@@ -4219,11 +4288,15 @@ addHook("KeyDown", function(evento)
 
         local opcion = fonoTeclasProduccion[nombreTecla]
 
-        if opcion == nil or opciones[opcion] == nil then
+        if opcion == "5" then
+            detectives.recorrido = {indice = 1, reportes = {}}
+            detectives.silabaElegida = detectives.ordenRecorrido[1]
+        elseif opcion ~= nil and opciones[opcion] ~= nil then
+            detectives.recorrido = nil
+            detectives.silabaElegida = opciones[opcion]
+        else
             return
         end
-
-        detectives.silabaElegida = opciones[opcion]
         detectives.menuSilabas = false
 
         fonoBienvenidaIniciada = true
@@ -4545,6 +4618,16 @@ function detectives.revisarMeta(player)
     sesion.meta_alcanzada = true
     sesion.confeti_inicio = leveltime
     detectives.ultimaSesion = sesion
+
+    if detectives.recorrido ~= nil then
+        local recorrido = detectives.recorrido
+        recorrido.reportes[recorrido.indice] = sesion
+        detectives.ultimasRondas = recorrido.reportes
+
+        CONS_Printf(player, "Ronda completada: "
+            .. tostring(recorrido.indice) .. "/"
+            .. tostring(#detectives.ordenRecorrido))
+    end
 
     CONS_Printf(player, "====================================")
     CONS_Printf(player, "FELICITACIONES, DETECTIVE!")
@@ -5057,16 +5140,36 @@ addHook("HUD", function(v, player)
 
     v.fadeScreen(0xFF00, 12)
 
+    local titulo = "MISION COMPLETADA!"
+    local subtitulo = "Excelente trabajo, detective!"
+    local opcionUno = "1 - REPETIR MISION"
+
+    if detectives.recorrido ~= nil then
+        local indice = detectives.recorrido.indice
+
+        subtitulo = "RONDA " .. tostring(indice) .. "/"
+            .. tostring(#detectives.ordenRecorrido)
+            .. " - " .. detectives.ordenRecorrido[indice]
+
+        if indice < #detectives.ordenRecorrido then
+            titulo = "RONDA COMPLETADA!"
+            opcionUno = "1 - SIGUIENTE: " .. detectives.ordenRecorrido[indice + 1]
+        else
+            titulo = "RECORRIDO COMPLETADO!"
+            opcionUno = "1 - REPETIR RECORRIDO"
+        end
+    end
+
     v.drawString(
         160, 35,
-        "MISION COMPLETADA!",
+        titulo,
         V_YELLOWMAP,
         "center"
     )
 
     v.drawString(
         160, 54,
-        "Excelente trabajo, detective!",
+        subtitulo,
         0,
         "thin-center"
     )
@@ -5075,7 +5178,7 @@ addHook("HUD", function(v, player)
 
     v.drawString(
         160, 90,
-        "1 - REPETIR MISION",
+        opcionUno,
         V_YELLOWMAP,
         "thin-center"
     )
@@ -5113,31 +5216,40 @@ addHook("KeyDown", function(evento)
     local tecla = string.upper(tostring(evento.name or ""))
 
     if tecla == "J" then
-        fonoMostrarJSON(player, detectives.ultimaSesion)
+        if detectives.recorrido ~= nil then
+            detectives.mostrarRecorridoJSON(player, detectives.recorrido.reportes)
+        else
+            fonoMostrarJSON(player, detectives.ultimaSesion)
+        end
         return true
     end
 
-    local comando = nil
+    local opcion = fonoTeclasProduccion[tecla]
 
-    if tecla == "1" or tecla == "KEYPAD1" or tecla == "NUMPAD1" then
-        comando = "map MAPA1"
+    if opcion ~= "1" and opcion ~= "2" then return end
 
-    elseif tecla == "2" or tecla == "KEYPAD2" or tecla == "NUMPAD2" then
-        comando = "map MAPA0"
-    end
-
-    if comando == nil then return end
-
-    -- Evitar ejecutar varias transiciones inmediatamente.
-
-    if sesion.menu_accion_tic ~= nil
-    and leveltime - sesion.menu_accion_tic < TICRATE then
-        return true
-    end
-
+    if sesion.menu_accion_tic ~= nil then return true end
     sesion.menu_accion_tic = leveltime
 
-    COM_BufInsertText(player, comando)
+    if opcion == "1" then
+        if detectives.recorrido ~= nil then
+            local recorrido = detectives.recorrido
+
+            if recorrido.indice < #detectives.ordenRecorrido then
+                recorrido.indice = recorrido.indice + 1
+            else
+                detectives.recorrido = {indice = 1, reportes = {}}
+            end
+
+            detectives.silabaElegida =
+                detectives.ordenRecorrido[detectives.recorrido.indice]
+        end
+
+        COM_BufInsertText(player, "map MAPA1")
+    else
+        detectives.recorrido = nil
+        COM_BufInsertText(player, "map MAPA0")
+    end
 
     return true
 
