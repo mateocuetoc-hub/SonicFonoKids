@@ -3909,32 +3909,32 @@ local function fonoIrAlJuegoLibre(player)
     G_ExitLevel()
 end
 
-local function fonoRegresarAlMapaEducativo(player, motivo, reiniciarActividades)
+local function fonoRegresarAlMapaEducativo(player, motivo)
+
     if fonoFlujoSesion.fase == "regresando"
     or fonoFlujoSesion.fase == "finalizada" then
         return
     end
 
+    local destino = player or consoleplayer
+    if destino == nil then return end
+
     fonoFlujoSesion.fase = "regresando"
-    fonoFlujoSesion.reiniciarActividadesAlVolver = reiniciarActividades == true
-        and fonoFlujoSesion.origenPremio ~= "detectives"
+    fonoFlujoSesion.reiniciarActividadesAlVolver = false
 
-    if player ~= nil then
-        CONS_Printf(player, tostring(motivo or "Juego libre finalizado."))
-        CONS_Printf(player, "Regresando a Sonic FonoKids...")
+    CONS_Printf(destino, tostring(motivo or "Juego libre finalizado."))
+    CONS_Printf(destino, "Regresando al menu principal...")
+
+    if fonoFlujoSesion.origenPremio ~= "detectives"
+    and #fonoFlujoSesion.resultados > 0 then
+        fonoMostrarResumenAventura(destino)
     end
 
-    if fonoFlujoSesion.origenPremio == "detectives" then
-        detectives.menuSilabas = false
-        detectives.recorrido = nil
-        fonoBienvenidaIniciada = false
+    detectives.menuSilabas = false
+    detectives.recorrido = nil
+    fonoBienvenidaIniciada = false
 
-        COM_BufInsertText(player or consoleplayer, "map MAPA0")
-        return
-    end
-
-    G_SetCustomExitVars(fonoFlujoSesion.mapaEducativo, 1)
-    G_ExitLevel()
+    COM_BufInsertText(destino, "map MAPA0")
 end
 
 local revisarCierreActividadBaseAventura = revisarCierreActividad
@@ -4004,7 +4004,7 @@ addHook("ThinkFrame", function()
 
     if fonoFlujoSesion.tiempoJuegoRestante <= 0 then
         fonoRegresarAlMapaEducativo(consoleplayer,
-            "Tiempo terminado. ¡Muy bien!", true)
+            "Tiempo terminado. ¡Muy bien!")
     end
 end)
 
@@ -4027,21 +4027,16 @@ addHook("MapLoad", function()
     if fonoFlujoSesion.fase == "regresando"
     and gamemap == fonoFlujoSesion.mapaEducativo then
 
-        if fonoFlujoSesion.origenPremio == "detectives" then
-            fonoReiniciarFlujo()
-            iniciarSesion()
-            fonoBienvenidaIniciada = false
-            return
-        end
+        local resultados = fonoFlujoSesion.resultados
 
-        if fonoFlujoSesion.reiniciarActividadesAlVolver == true then
-            fonoFlujoSesion.fase = "reiniciando_educativa"
-        else
-            fonoFlujoSesion.fase = "finalizada"
-        end
+        fonoReiniciarFlujo()
+        fonoFlujoSesion.resultados = resultados
+        iniciarSesion()
 
-        fonoFlujoSesion.activo = false
-        fonoFlujoSesion.reporteFinalPendiente = true
+        detectives.recorrido = nil
+        detectives.menuSilabas = false
+        fonoBienvenidaIniciada = false
+
         return
     end
 
@@ -4390,7 +4385,7 @@ COM_AddCommand("fonofinjuego", function(player)
     end
 
     fonoRegresarAlMapaEducativo(player,
-        "Juego libre finalizado por la persona adulta.", false)
+        "Juego libre finalizado por la persona adulta.")
 end)
 
 COM_AddCommand("fonoresumen", function(player)
