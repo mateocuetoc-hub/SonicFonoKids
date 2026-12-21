@@ -58,6 +58,10 @@ local fonoComandosMA = {
 local function fonoRegistrarComando(nombre, accion)
     COM_AddCommand(nombre, function(player, ...)
         if fonoComandosActividad[nombre] == true then
+            if gamemap == 102 then
+                CONS_Printf(player, "Las actividades educativas no se ejecutan en MAPA2.")
+                return
+            end
             if player == nil or player.mo == nil or player.mo.valid == false then
                 CONS_Printf(player, "Entra a un mapa antes de iniciar una actividad.")
                 return
@@ -192,6 +196,7 @@ local function mostrarReporte(player)
 end
 
 addHook("PlayerSpawn", function(player)
+    if gamemap == 102 then return end
     if sesion.jugador == nil then
         iniciarSesion()
     end
@@ -958,6 +963,7 @@ end
 local FONO_HUD_ENTRADA = 12 -- Duracion en tics: aproximadamente 0,34 s.
 
 local function fonoTextoHud(player)
+    if gamemap == 102 then return nil end
     if gamemap == detectives.mapa
     and detectives.activo == true then
 
@@ -4016,6 +4022,22 @@ addHook("MapLoad", function()
         detectives.menuSilabas = false
     end
 
+    -- MAPA2 es un modo independiente.
+    if gamemap == 102 then
+        local resultados = fonoFlujoSesion.resultados
+        fonoReiniciarFlujo()
+        fonoFlujoSesion.resultados = resultados
+        fonoFlujoSesion.fase = "circuito"
+        fonoBienvenidaIniciada = false
+
+        for player in players.iterate do
+            player.fono_hud_timer = 0
+            player.fono_hud_anim = nil
+        end
+
+        return
+    end
+
     if fonoFlujoSesion.fase == "cambiando_juego"
     and gamemap == fonoFlujoSesion.mapaJuego then
         fonoFlujoSesion.fase = "juego"
@@ -4024,7 +4046,8 @@ addHook("MapLoad", function()
         return
     end
 
-    if fonoFlujoSesion.fase == "regresando"
+    if (fonoFlujoSesion.fase == "regresando"
+    or fonoFlujoSesion.fase == "circuito")
     and gamemap == fonoFlujoSesion.mapaEducativo then
 
         local resultados = fonoFlujoSesion.resultados
@@ -4065,6 +4088,7 @@ addHook("GameQuit", function()
 end)
 
 addHook("PlayerSpawn", function(player)
+    if gamemap == 102 then return end
     if fonoFlujoSesion.fase == "juego" then
         CONS_Printf(player, "========== ¡HORA DE JUGAR! ==========")
         CONS_Printf(player, "Explora libremente los actos de Greenflower Zone.")
@@ -4229,6 +4253,7 @@ addHook("HUD", function(v, player)
 end, "game")
 
 addHook("HUD", function(v, player)
+    if gamemap == 102 then return end
     if player == nil or fonoFlujoSesion.fase ~= "juego" then return end
 
     local total = (fonoFlujoSesion.tiempoJuegoRestante + TICRATE - 1) / TICRATE
@@ -4365,6 +4390,10 @@ COM_AddCommand("fonotiempo", function(player, minutos)
 end)
 
 COM_AddCommand("fonojuegotest", function(player, segundos)
+    if gamemap == 102 then
+        CONS_Printf(player, "Sal de MAPA2 antes de probar el juego libre.")
+        return
+    end
     local valor = tonumber(segundos) or 30
 
     if valor < 10 then
@@ -5322,3 +5351,293 @@ COM_AddCommand("fonoultimojson", function(player)
     fonoMostrarJSON(player, detectives.ultimaSesion)
 
 end)
+
+-- === MAPA2: SALIDA Y CHECKPOINTS (ENTREGA 2) ===
+do
+    local MAPA = 102
+
+    local pasos = {
+        {tag = 300, desde = 305, nombre = "SALIDA"},
+        {tag = 301, desde = 308, nombre = "CP1"},
+        {tag = 302, desde = 311, nombre = "CP2"},
+        {tag = 303, desde = 314, nombre = "CP3"},
+        {tag = 300, desde = 305, nombre = "META"}
+    }
+
+    local function nuevo()
+        return {
+            fase = "inactiva",
+            paso = 1,
+            anterior = nil,
+            numero = 3,
+            ultimoNumero = nil,
+            finCuenta = 0,
+            yaHasta = 0,
+            avisoHasta = 0,
+            aviso = ""
+        }
+    end
+
+    local carrera = nuevo()
+
+    local function valido(p)
+        return p ~= nil and p.valid == true
+            and p.playerstate == PST_LIVE
+            and p.mo ~= nil and p.mo.valid == true
+    end
+
+    local function sector(p)
+        local tag = fonoObtenerSectorJugador(p)
+
+        if tag == nil or tag < 300 or tag > 315 then
+            return nil
+        end
+
+        return tag
+    end
+
+    local function bloqueado()
+        return carrera.fase == "inactiva"
+            or carrera.fase == "cuenta_atras"
+    end
+
+    local function cps()
+        if carrera.paso <= 2 then return 0 end
+        if carrera.paso >= 5 then return 3 end
+
+        return carrera.paso - 2
+    end
+
+    local function siguiente()
+        if carrera.fase == "validada" then
+            return "COMPLETADO"
+        end
+
+        return pasos[carrera.paso].nombre
+    end
+
+    addHook("MapLoad", function()
+        carrera = nuevo()
+    end)
+
+    addHook("PlayerSpawn", function(p)
+        if gamemap == MAPA and p == consoleplayer then
+            carrera = nuevo()
+        end
+    end)
+
+    addHook("GameQuit", function()
+        carrera = nuevo()
+    end)
+
+    -- Bloqueo de controles durante la cuenta regresiva.
+    addHook("PlayerCmd", function(p, cmd)
+        if gamemap ~= MAPA
+        or not valido(p)
+        or cmd == nil then
+            return
+        end
+
+        if not bloqueado() then return end
+
+        cmd.forwardmove = 0
+        cmd.sidemove = 0
+        cmd.buttons = 0
+    end)
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= MAPA then return end
+
+        local p = consoleplayer
+
+        if not valido(p) then return end
+
+        if carrera.fase == "inactiva" then
+            carrera.fase = "cuenta_atras"
+            carrera.finCuenta = leveltime + 3 * TICRATE
+        end
+
+        -- Cuenta regresiva de tres segundos.
+        if carrera.fase == "cuenta_atras" then
+
+            local faltan = carrera.finCuenta - leveltime
+
+            if faltan > 0 then
+                p.mo.momx = 0
+                p.mo.momy = 0
+                p.mo.momz = 0
+
+                local numero = 1
+
+                if faltan > 2 * TICRATE then
+                    numero = 3
+                elseif faltan > TICRATE then
+                    numero = 2
+                end
+
+                carrera.numero = numero
+
+                if carrera.ultimoNumero ~= numero then
+                    carrera.ultimoNumero = numero
+                    S_StartSoundAtVolume(nil, sfx_radio, 140, p)
+                end
+
+                return
+            end
+
+            carrera.fase = "esperando_salida"
+            carrera.anterior = sector(p)
+            carrera.yaHasta = leveltime + TICRATE
+
+            S_StartSoundAtVolume(nil, sfx_itemup, 140, p)
+
+            CONS_Printf(p, "YA! Cruza la salida hacia el este.")
+
+            return
+        end
+
+        if carrera.fase == "validada" then return end
+
+        -- Detectar un cambio real de sector.
+        local actual = sector(p)
+        local anterior = carrera.anterior
+
+        carrera.anterior = actual
+
+        if actual == nil or actual == anterior then
+            return
+        end
+
+        local esperado = pasos[carrera.paso]
+
+        -- Validar destino y sentido del cruce.
+        if actual == esperado.tag
+        and anterior == esperado.desde then
+
+            local nombre = esperado.nombre
+
+            carrera.paso = carrera.paso + 1
+            carrera.aviso = ""
+            carrera.avisoHasta = 0
+
+            S_StartSoundAtVolume(nil, sfx_itemup, 140, p)
+
+            if carrera.paso == 2 then
+
+                carrera.fase = "carrera"
+                CONS_Printf(p, "Salida validada. Busca CP1.")
+
+            elseif carrera.paso > #pasos then
+
+                carrera.fase = "validada"
+
+                CONS_Printf(p,
+                    "Recorrido validado: CP1, CP2, CP3 y META.")
+
+            else
+
+                CONS_Printf(p,
+                    nombre .. " validado. Siguiente: " .. siguiente())
+
+            end
+
+        elseif actual >= 300 and actual <= 303 then
+
+            if actual == esperado.tag then
+                carrera.aviso = "SENTIDO INCORRECTO"
+            else
+                carrera.aviso = "SIGUE EL ORDEN DE LOS CHECKPOINTS"
+            end
+
+            carrera.avisoHasta = leveltime + 2 * TICRATE
+
+        end
+    end)
+
+    -- HUD independiente de las actividades educativas.
+    addHook("HUD", function(v, p)
+
+        if gamemap ~= MAPA
+        or p == nil
+        or menuactive == true then
+            return
+        end
+
+        if bloqueado() then
+
+            v.drawString(
+                160, 72, "PREPARATE",
+                V_YELLOWMAP, "center"
+            )
+
+            v.drawString(
+                160, 94, tostring(carrera.numero),
+                V_YELLOWMAP, "center"
+            )
+
+            return
+        end
+
+        local flags = V_SNAPTOTOP|V_SNAPTORIGHT
+
+        v.drawString(
+            312, 8,
+            "CHECKPOINTS " .. tostring(cps()) .. "/3",
+            flags, "thin-right"
+        )
+
+        v.drawString(
+            312, 20,
+            "SIGUIENTE: " .. siguiente(),
+            flags, "small-right"
+        )
+
+        if leveltime < carrera.yaHasta then
+
+            v.drawString(
+                160, 94, "YA!",
+                V_YELLOWMAP, "center"
+            )
+
+        elseif carrera.fase == "validada" then
+
+            v.drawString(
+                160, 72, "RECORRIDO VALIDADO!",
+                V_YELLOWMAP, "center"
+            )
+
+            v.drawString(
+                160, 90, "CP1 - CP2 - CP3 - META",
+                0, "thin-center"
+            )
+
+        elseif leveltime < carrera.avisoHasta then
+
+            v.drawString(
+                160, 72, carrera.aviso,
+                V_YELLOWMAP, "thin-center"
+            )
+
+        end
+
+    end, "game")
+
+    -- Comando de diagnostico para desarrollo.
+    COM_AddCommand("fonocarreraestado", function(p)
+
+        if gamemap ~= MAPA or not valido(p) then
+            CONS_Printf(p,
+                "Entra a MAPA2 para consultar la carrera.")
+            return
+        end
+
+        CONS_Printf(p,
+            "FASE: " .. carrera.fase
+            .. " | CP: " .. tostring(cps()) .. "/3"
+            .. " | SIGUIENTE: " .. siguiente()
+            .. " | SECTOR: " .. tostring(sector(p))
+        )
+
+    end)
+end
+-- === FIN MAPA2: ENTREGA 2 ===
