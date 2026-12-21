@@ -5389,7 +5389,7 @@ do
     local function sector(p)
         local tag = fonoObtenerSectorJugador(p)
 
-        if tag == nil or tag < 300 or tag > 315 then
+        if tag == nil or tag < 300 or tag > 340 then
             return nil
         end
 

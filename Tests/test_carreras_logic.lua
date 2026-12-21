@@ -1,0 +1,175 @@
+-- Simulacion de MAPA2 con Lua 5.3/5.4.
+local f = assert(io.open("Lua/main.lua", "r"))
+local src = f:read("*a")
+f:close()
+
+local ini = assert(src:find(
+    "-- === MAPA2: SALIDA Y CHECKPOINTS (ENTREGA 2) ===", 1, true))
+local fin = assert(src:find(
+    "-- === FIN MAPA2: ENTREGA 2 ===", ini, true))
+
+TICRATE, PST_LIVE = 35, 0
+V_YELLOWMAP, V_SNAPTOTOP, V_SNAPTORIGHT = 1, 2, 4
+sfx_radio, sfx_itemup = 1, 2
+gamemap, leveltime, menuactive = 102, 0, false
+
+local hooks, commands, mensajes, dibujos = {}, {}, {}, {}
+
+function addHook(nombre, fn) hooks[nombre] = fn end
+function COM_AddCommand(nombre, fn) commands[nombre] = fn end
+function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
+function S_StartSoundAtVolume() end
+function fonoObtenerSectorJugador(p) return p.tag end
+
+assert(load(src:sub(ini, fin-1), "MAPA2"))()
+
+local p = {
+    valid=true, playerstate=PST_LIVE, tag=305,
+    mo={valid=true,momx=12,momy=12,momz=12}
+}
+
+consoleplayer = p
+
+local v = {
+    drawString=function(_,_,texto)
+        dibujos[#dibujos+1] = texto
+    end
+}
+
+local function tick(t, tag)
+    leveltime, p.tag = t, tag
+    hooks.ThinkFrame()
+end
+
+local function cruzar(tag)
+    tick(leveltime+1,tag)
+end
+
+local function cmd()
+    local c = {forwardmove=50,sidemove=50,buttons=1}
+    hooks.PlayerCmd(p,c)
+    return c
+end
+
+local function hudcontiene(texto)
+    dibujos = {}
+    hooks.HUD(v,p)
+
+    for _, linea in ipairs(dibujos) do
+        if linea == texto then return true end
+    end
+
+    return false
+end
+
+local function estado(esperado)
+    commands.fonocarreraestado(p)
+
+    assert(
+        mensajes[#mensajes]:find(esperado,1,true),
+        mensajes[#mensajes]
+    )
+end
+
+local function empezar()
+    gamemap = 102
+    hooks.MapLoad()
+    hooks.PlayerSpawn(p)
+
+    assert(cmd().forwardmove == 0)
+
+    tick(0,305)
+    assert(hudcontiene("3"))
+    assert(p.mo.momx == 0)
+
+    tick(35,305)
+    assert(hudcontiene("2"))
+
+    tick(70,305)
+    assert(hudcontiene("1"))
+
+    tick(104,305)
+    assert(cmd().buttons == 0)
+
+    tick(105,305)
+    assert(cmd().forwardmove == 50)
+
+    estado("esperando_salida | CP: 0/3")
+end
+
+local comun = {
+    301,317,318,319,320,321,322,323,324,325,
+    311,302,326,327,328,329,330,314,303,
+    331,332,333,304,305,300
+}
+
+local function recorrer(ruta)
+    empezar()
+
+    for _,tag in ipairs({300,306,307,309,310,312}) do
+        cruzar(tag)
+    end
+
+    estado("CP: 0/3 | SIGUIENTE: CP1")
+
+    for _,tag in ipairs(ruta) do cruzar(tag) end
+
+    estado("CP: 0/3 | SIGUIENTE: CP1 | SECTOR: 308")
+
+    for _,tag in ipairs(comun) do cruzar(tag) end
+
+    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
+
+    cruzar(305)
+    cruzar(300)
+
+    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
+end
+
+recorrer({313,315,316,308})
+print("OK ruta principal")
+
+recorrer({334,335,336,337,338,339,340,308})
+print("OK ruta alternativa")
+
+empezar()
+
+cruzar(306)
+cruzar(300)
+estado("esperando_salida | CP: 0/3")
+
+cruzar(305)
+cruzar(300)
+estado("carrera | CP: 0/3 | SIGUIENTE: CP1")
+
+cruzar(311)
+cruzar(302)
+estado("CP: 0/3 | SIGUIENTE: CP1")
+
+cruzar(317)
+cruzar(301)
+estado("CP: 0/3 | SIGUIENTE: CP1")
+
+cruzar(308)
+cruzar(301)
+estado("CP: 1/3 | SIGUIENTE: CP2")
+
+cruzar(301)
+cruzar(308)
+cruzar(301)
+estado("CP: 1/3 | SIGUIENTE: CP2")
+
+print("OK cruces inversos, fuera de orden y repetidos")
+
+hooks.PlayerSpawn(p)
+assert(cmd().forwardmove == 0)
+
+gamemap = 100
+hooks.MapLoad()
+assert(cmd().forwardmove == 50)
+
+dibujos = {}
+hooks.HUD(v,p)
+assert(#dibujos == 0)
+
+print("OK reinicio y aislamiento")

@@ -37,24 +37,27 @@ class Room:
         return [(self.x0, self.y0), (self.x0, self.y1),
                 (self.x1, self.y1), (self.x1, self.y0)]
 
-# Coordinate grid: north is positive Y. Only perimeter cells are sectors.
-# Grid rows are ordered from south to north; None denotes solid void.
-X = (-3072, -2048, -1024, 1024, 2048, 3072)
-Y = (-2560, -1536, -768, 768, 1536, 2560)
+# Original park circuit, north is positive Y.
+# Both routes meet in sector 308 before CP1.
+# None denotes solid void.
+X = tuple(range(-4480, 4481, 896))
+Y = tuple(range(-4032, 4033, 896))
 TAGS = (
-    (304, 305, 300, 306, 307),
-    (315, None, None, None, 308),
-    (303, None, None, None, 301),
-    (314, None, None, None, 309),
-    (313, 312, 302, 311, 310),
+    (None, 304, 305, 300, 306, 307, 309, 310, None, None),
+    (None, 333, None, None, None, None, None, 312, 334, 335),
+    (331, 332, None, None, None, None, None, 313, None, 336),
+    (303, None, None, None, None, None, None, 315, None, 337),
+    (314, None, None, None, None, None, None, 316, None, 338),
+    (330, 329, None, None, None, None, None, 308, 340, 339),
+    (None, 328, None, 324, 323, 322, None, 301, None, None),
+    (None, 327, None, 325, None, 321, None, 317, None, None),
+    (None, 326, 302, 311, None, 320, 319, 318, None, None),
 )
-# Correct circuit order: 300 -> 306 -> 307 -> 308 -> 301 -> 309 ->
-# 310 -> 311 -> 302 -> 312 -> 313 -> 314 -> 303 -> 315 -> 304 -> 305.
-# CP predecessors: meta=305, CP1=308, CP2=311, CP3=314.
+
 ROOMS = [
     Room(X[col], Y[row], X[col+1], Y[row+1], tag, 248,
          floor_flat="FNCOURT" if tag == 300 else
-         "FNPATH" if tag in (301, 302, 303) else FLOOR)
+         "FNPATH" if tag in (301, 302, 303) or tag >= 334 else FLOOR)
     for row, tags in enumerate(TAGS) for col, tag in enumerate(tags)
     if tag is not None
 ]
@@ -143,9 +146,9 @@ def build_map():
             segs.append((start, end, angle, line_id, direction, 0))
     sectors = [(r.floor, r.ceiling, name8(r.floor_flat), name8(r.ceiling_flat),
                 r.light, 0, r.tag) for r in ROOMS]
-    # Player 1: south straight, tag 305, 256 units before the meta sector.
+    # Player 1: south straight, tag 305, 448 units before the meta sector.
     # No decoration, enemies, pickups or star posts in this first delivery.
-    things = [(-1280, -2048, 0, 1, 0)]
+    things = [(-2240, -3584, 0, 1, 0)]
     lumps = [
         ("MAPA2", b""),
         ("THINGS", pack_records("<hhhhh", things)),

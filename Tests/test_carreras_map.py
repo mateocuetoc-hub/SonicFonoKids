@@ -15,18 +15,25 @@ FORMATS = {
     "VERTEXES": "<hh", "SEGS": "<6H", "SSECTORS": "<2H",
     "NODES": "<12h2H", "SECTORS": "<hh8s8shhh",
 }
-COUNTS = (1, 48, 64, 32, 64, 16, 15, 16)
-ORDER = (300, 306, 307, 308, 301, 309, 310, 311,
-         302, 312, 313, 314, 303, 315, 304, 305)
-X = (-3072, -2048, -1024, 1024, 2048, 3072)
-Y = (-2560, -1536, -768, 768, 1536, 2560)
-# Explicit independent route, clockwise edges, north positive.
+COUNTS = (1, 122, 164, 80, 164, 41, 40, 41)
+ORDER = (300, 306, 307, 309, 310, 312, 313, 315, 316, 308,
+         301, 317, 318, 319, 320, 321, 322, 323, 324, 325,
+         311, 302, 326, 327, 328, 329, 330, 314, 303, 331,
+         332, 333, 304, 305)
+FORK = (312, 334, 335, 336, 337, 338, 339, 340, 308)
+ALT_ORDER = ORDER[:ORDER.index(312)+1] + FORK[1:-1] + ORDER[ORDER.index(308):]
+X = tuple(range(-4480, 4481, 896))
+Y = tuple(range(-4032, 4033, 896))
 ROWS = (
-    (304, 305, 300, 306, 307),
-    (315, None, None, None, 308),
-    (303, None, None, None, 301),
-    (314, None, None, None, 309),
-    (313, 312, 302, 311, 310),
+    (None, 304, 305, 300, 306, 307, 309, 310, None, None),
+    (None, 333, None, None, None, None, None, 312, 334, 335),
+    (331, 332, None, None, None, None, None, 313, None, 336),
+    (303, None, None, None, None, None, None, 315, None, 337),
+    (314, None, None, None, None, None, None, 316, None, 338),
+    (330, 329, None, None, None, None, None, 308, 340, 339),
+    (None, 328, None, 324, 323, 322, None, 301, None, None),
+    (None, 327, None, 325, None, 321, None, 317, None, None),
+    (None, 326, 302, 311, None, 320, 319, 318, None, None),
 )
 EXPECTED = {
     tag: (Y[row+1], Y[row], X[col], X[col+1])
@@ -75,9 +82,9 @@ class RacingMapTests(unittest.TestCase):
             self.ss_sector.append(self.sides[self.lines[seg[3]][5+seg[4]]][-1])
 
     def test_grid_tags_and_surfaces(self):
-        self.assertEqual(len(self.tags), 16)
-        self.assertEqual(set(self.tags), set(range(300, 316)))
-        self.assertEqual(sorted(self.ss_sector), list(range(16)))
+        self.assertEqual(len(self.tags), 41)
+        self.assertEqual(set(self.tags), set(range(300, 341)))
+        self.assertEqual(sorted(self.ss_sector), list(range(41)))
         self.assertEqual({self.sectors[sec][-1]: b for sec,b in zip(self.ss_sector,self.bounds)}, EXPECTED)
         self.assertEqual(len(set(self.v)), len(self.v))
         for sector in self.sectors:
@@ -85,11 +92,11 @@ class RacingMapTests(unittest.TestCase):
             self.assertEqual((floor, ceiling, special), (0, 320, 0))
             self.assertEqual(sky, b"F_SKY1\0\0")
             self.assertEqual(flat.rstrip(b"\0"), b"FNCOURT" if tag == 300 else
-                             b"FNPATH" if tag in (301,302,303) else b"FNPAVE")
+                             b"FNPATH" if tag in (301,302,303) or tag >= 334 else b"FNPAVE")
             self.assertGreaterEqual(light, 224)
         # Rectangles exactly cover the ring and none overlap the central void.
         area = sum((top-bottom)*(right-left) for top,bottom,left,right in self.bounds)
-        self.assertEqual(area, 6144*5120 - 4096*3072)
+        self.assertEqual(area, 41*896*896)
         for i,(t,b,l,r) in enumerate(self.bounds):
             for T,B,L,R in self.bounds[i+1:]:
                 self.assertFalse(max(l,L)<min(r,R) and max(b,B)<min(t,T))
@@ -121,10 +128,7 @@ class RacingMapTests(unittest.TestCase):
             if back == 0xffff:
                 self.assertEqual(flags,1)
                 self.assertEqual(self.sides[front][4], b"FNWALL\0\0")
-                outer = (p[0]==q[0] and p[0] in (X[0],X[-1])) or (p[1]==q[1] and p[1] in (Y[0],Y[-1]))
-                inner = (p[0]==q[0] and p[0] in (X[1],X[-2]) and all(Y[1]<=y<=Y[-2] for _,y in (p,q))) or (p[1]==q[1] and p[1] in (Y[1],Y[-2]) and all(X[1]<=x<=X[-2] for x,_ in (p,q)))
-                self.assertTrue(outer != inner)
-                boundary["outer" if outer else "inner"] += 1
+                boundary["solid"] += 1
             else:
                 self.assertEqual(flags,4)
                 self.assertLess(back,len(self.sides))
@@ -132,7 +136,7 @@ class RacingMapTests(unittest.TestCase):
                 self.assertEqual(self.sides[front][4],b"-\0\0\0\0\0\0\0")
                 self.assertEqual(self.sides[back][4],b"-\0\0\0\0\0\0\0")
                 sides_seen[back] += 1
-        self.assertEqual(boundary, {"outer":20,"inner":12})
+        self.assertEqual(boundary, {"solid":80})
         self.assertEqual(sides_seen, Counter(range(len(self.sides))))
         self.assertEqual(used_vertices, set(range(len(self.v))))
         for side in self.sides:
@@ -220,9 +224,9 @@ class RacingMapTests(unittest.TestCase):
                 self.assertLessEqual(left[3],x)
             return (max(right[0],left[0]),min(right[1],left[1]),
                     min(right[2],left[2]),max(right[3],left[3]))
-        self.assertEqual(visit(len(self.nodes)-1,len(self.nodes)),(2560,-2560,-3072,3072))
-        self.assertEqual(leaves,Counter(range(16)))
-        self.assertEqual(nodes,Counter(range(15)))
+        self.assertEqual(visit(len(self.nodes)-1,len(self.nodes)),(4032,-4032,-4480,4480))
+        self.assertEqual(leaves,Counter(range(41)))
+        self.assertEqual(nodes,Counter(range(40)))
         for tag,(t,b,l,r) in EXPECTED.items():
             for xf in (1,2,3):
                 for yf in (1,2,3):
@@ -237,15 +241,42 @@ class RacingMapTests(unittest.TestCase):
             a,b = (self.sectors[self.sides[line[i]][-1]][-1] for i in (5,6))
             graph[a].add(b)
             graph[b].add(a)
-        for i,tag in enumerate(ORDER):
-            self.assertEqual(graph[tag], {ORDER[i-1],ORDER[(i+1)%len(ORDER)]})
-        self.assertEqual(tuple(t for t in ORDER if t<304),(300,301,302,303))
-        self.assertEqual({t:ORDER[ORDER.index(t)-1] for t in range(300,304)}, {300:305,301:308,302:311,303:314})
-        self.assertEqual(self.things,[(-1280,-2048,0,1,0)])
+        expected_graph = defaultdict(set)
+
+        for route in (ORDER + ORDER[:1], FORK):
+            for a,b in zip(route,route[1:]):
+                expected_graph[a].add(b)
+                expected_graph[b].add(a)
+
+        self.assertEqual(dict(graph), dict(expected_graph))
+        self.assertEqual(set(graph), set(range(300,341)))
+
+        self.assertEqual(
+            {tag for tag, neighbors in graph.items() if len(neighbors)==3},
+            {312,308}
+        )
+
+        self.assertEqual(
+            Counter(len(neighbors) for neighbors in graph.values()),
+            {2:39,3:2}
+        )
+
+        for route in (ORDER, ALT_ORDER):
+            self.assertEqual(
+                tuple(t for t in route if t<304),
+                (300,301,302,303)
+            )
+
+            self.assertEqual(
+                {t:route[route.index(t)-1] for t in range(300,304)},
+                {300:305,301:308,302:311,303:314}
+            )
+
+        self.assertEqual(self.things,[(-2240,-3584,0,1,0)])
         x,y,*_ = self.things[0]
         self.assertEqual(self.tag_at(x,y),305)
         top,bottom,left,right = EXPECTED[305]
-        self.assertGreaterEqual(min(x-left,right-x,y-bottom,top-y),256)
+        self.assertGreaterEqual(min(x-left,right-x,y-bottom,top-y),448)
 
     def test_deterministic_and_check_mode(self):
         name = "generar_mapa_carreras"
