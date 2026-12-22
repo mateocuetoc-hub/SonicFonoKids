@@ -4165,8 +4165,7 @@ addHook("PlayerThink", function(player)
         and indice == #fonoActividadesAventura
         and sectorActual == fonoMapaAventura.sectorMeta
         and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX
-        and fonoFlujoSesion.fase ~= "meta_lista"
-        and fonoFlujoSesion.fase ~= "cambiando_juego" then
+        and fonoFlujoSesion.fase == "educativa" then
             fonoRegresarAPosicionSegura(player)
             fonoAvisarPasoBloqueado(player, "META BLOQUEADA",
                 "Meta bloqueada: completa la actividad de transportes.")
@@ -4210,8 +4209,8 @@ addHook("PlayerThink", function(player)
         elseif fonoFlujoSesion.fase == "meta_lista"
         and sectorActual == fonoMapaAventura.sectorMeta
         and player.mo.x >= fonoMapaAventura.limiteMetaX then
-            CONS_Printf(player, "¡Meta alcanzada! Iniciando el premio de juego libre.")
-            fonoIrAlJuegoLibre(player)
+            CONS_Printf(player, "¡Meta alcanzada! Elige tu premio.")
+            fonoFlujoSesion.fase = "eligiendo_premio"
         end
 
         fonoFlujoSesion.sectorAnterior = sectorActual
@@ -4221,6 +4220,78 @@ addHook("PlayerThink", function(player)
     -- En juego libre no interceptamos player.exiting. El motor puede cargar
     -- el acto siguiente normalmente; solo el temporizador ordena volver.
 end)
+
+-- === PREMIO DE LA AVENTURA ===
+do
+    local function eligiendo()
+        return gamemap == fonoFlujoSesion.mapaEducativo
+            and fonoFlujoSesion.fase == "eligiendo_premio"
+    end
+
+    addHook("PlayerCmd", function(player, cmd)
+        if cmd == nil or not eligiendo() then return end
+
+        cmd.forwardmove = 0
+        cmd.sidemove = 0
+        cmd.buttons = 0
+    end)
+
+    addHook("HUD", function(v, player)
+        if player == nil or menuactive == true
+        or not eligiendo() then
+            return
+        end
+
+        local minutos = fonoFlujoSesion.duracionJuegoSegundos / 60
+
+        v.fadeScreen(0xFF00, 16)
+        v.drawString(160, 35, "AVENTURA COMPLETADA!",
+            V_YELLOWMAP, "center")
+        v.drawString(160, 54, "ELIGE TU PREMIO", 0, "thin-center")
+
+        v.drawFill(45, 74, 230, 22, 31)
+        v.drawString(160, 81,
+            "1 - JUEGO LIBRE (" .. tostring(minutos) .. " MIN)",
+            V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 102, 230, 22, 31)
+        v.drawString(160, 109, "2 - CIRCUITO DE CARRERAS",
+            V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 130, 230, 22, 31)
+        v.drawString(160, 137, "3 - VOLVER AL INICIO",
+            0, "thin-center")
+    end, "game")
+
+    addHook("KeyDown", function(evento)
+        if evento == nil or evento.repeated == true
+        or menuactive == true or consoleplayer == nil
+        or not eligiendo() then
+            return
+        end
+
+        local tecla = string.upper(tostring(evento.name or ""))
+        local opcion = fonoTeclasProduccion[tecla]
+
+        if opcion == "1" then
+            fonoIrAlJuegoLibre(consoleplayer)
+        elseif opcion == "2" then
+            -- Mismo aviso de transicion que usa el juego libre.
+            -- Al cargar MAPA2 se conservan los resultados.
+            fonoFlujoSesion.fase = "cambiando_juego"
+            fonoMostrarResumenAventura(consoleplayer)
+            COM_BufInsertText(consoleplayer, "map MAPA2")
+        elseif opcion == "3" then
+            fonoRegresarAlMapaEducativo(consoleplayer,
+                "Aventura completada. ¡Muy bien!")
+        else
+            return
+        end
+
+        return true
+    end)
+end
+-- === FIN PREMIO DE LA AVENTURA ===
 
 -- HUD compacto de aventura y juego libre.
 addHook("HUD", function(v, player)
@@ -5267,10 +5338,16 @@ addHook("HUD", function(v, player)
         v.drawString(160, 134,
             "3 - JUEGO LIBRE (" .. duracion .. ")",
             V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 155, 230, 22, 31)
+
+        v.drawString(160, 162,
+            "4 - CIRCUITO DE CARRERAS",
+            V_YELLOWMAP, "thin-center")
     end
 
     v.drawString(
-        160, 173,
+        160, 186,
         "J - REPORTE JSON EN CONSOLA",
         0,
         "small-center"
@@ -5303,9 +5380,10 @@ addHook("KeyDown", function(evento)
 
     local opcion = fonoTeclasProduccion[tecla]
 
-    if opcion ~= "1" and opcion ~= "2" and opcion ~= "3" then return end
+    if opcion == nil or opcion == "5" then return end
 
-    if opcion == "3" and not detectives.premioDisponible() then
+    if (opcion == "3" or opcion == "4")
+    and not detectives.premioDisponible() then
         return true
     end
 
@@ -5317,6 +5395,11 @@ addHook("KeyDown", function(evento)
         fonoFlujoSesion.activo = true
 
         fonoIrAlJuegoLibre(player)
+        return true
+    end
+
+    if opcion == "4" then
+        COM_BufInsertText(player, "map MAPA2")
         return true
     end
 
