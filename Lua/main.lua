@@ -1167,8 +1167,8 @@ bancoPalabras["banco"] = {
     tipo = "distractor_fonologico"
 }
 
-bancoPalabras["banana"] = {
-    texto = "banana",
+bancoPalabras["ballena"] = {
+    texto = "ballena",
     silaba = "BA",
     correcto = false,
     tipo = "distractor_fonologico"
@@ -2811,7 +2811,21 @@ local fonoSpriteFrames = {
     barco = O,    -- O
     banco = P,    -- P
     pala = Q,     -- Q
-    papa = R      -- R
+    papa = R,     -- R
+
+    -- Despues de la Z, SRB2 sigue con los digitos: 0 es el cuadro 26.
+    sol = U,
+    flor = V,
+    pelota = W,
+    zapato = X,
+    tomate = Y,
+    conejo = Z,
+    caballo = 26,
+    ballena = 27,
+    mariposa = 28,
+    elefante = 29,
+    cocodrilo = 30,
+    chocolate = 31
 }
 
 local fonoSpriteStates
@@ -2881,7 +2895,19 @@ freeslot(
     "S_FONO_BARCO",
     "S_FONO_BANCO",
     "S_FONO_PALA",
-    "S_FONO_PAPA"
+    "S_FONO_PAPA",
+    "S_FONO_SOL",
+    "S_FONO_FLOR",
+    "S_FONO_PELOTA",
+    "S_FONO_ZAPATO",
+    "S_FONO_TOMATE",
+    "S_FONO_CONEJO",
+    "S_FONO_CABALLO",
+    "S_FONO_BALLENA",
+    "S_FONO_MARIPOSA",
+    "S_FONO_ELEFANTE",
+    "S_FONO_COCODRILO",
+    "S_FONO_CHOCOLATE"
 )
 
 
@@ -2903,7 +2929,19 @@ fonoSpriteStates = {
     barco = S_FONO_BARCO,
     banco = S_FONO_BANCO,
     pala = S_FONO_PALA,
-    papa = S_FONO_PAPA
+    papa = S_FONO_PAPA,
+    sol = S_FONO_SOL,
+    flor = S_FONO_FLOR,
+    pelota = S_FONO_PELOTA,
+    zapato = S_FONO_ZAPATO,
+    tomate = S_FONO_TOMATE,
+    conejo = S_FONO_CONEJO,
+    caballo = S_FONO_CABALLO,
+    ballena = S_FONO_BALLENA,
+    mariposa = S_FONO_MARIPOSA,
+    elefante = S_FONO_ELEFANTE,
+    cocodrilo = S_FONO_COCODRILO,
+    chocolate = S_FONO_CHOCOLATE
 }
 
 for palabra, estado in pairs(fonoSpriteStates) do
@@ -4554,13 +4592,13 @@ detectives.rondas = {
         { palabra = "mano", silaba = "MA", x = -768, y = -768 },
         { palabra = "pato", silaba = "PA", x =  768, y = -768 },
         { palabra = "pala", silaba = "PA", x = -768, y =  768 },
-        { palabra = "bala", silaba = "BA", x =  768, y =  768 }
+        { palabra = "ballena", silaba = "BA", x =  768, y =  768 }
     },
 
     BA = {
         { palabra = "pato",  silaba = "PA",  x = -768, y = -768 },
         { palabra = "barco", silaba = "BAR", x =  768, y = -768 },
-        { palabra = "bala",  silaba = "BA",  x = -768, y =  768 },
+        { palabra = "ballena", silaba = "BA", x = -768, y =  768 },
         { palabra = "mano",  silaba = "MA",  x =  768, y =  768 }
     },
 
@@ -6104,3 +6142,47 @@ do
     end)
 end
 -- === FIN ANILLOS MAPA2 ===
+
+-- === GALERIA DE PICTOGRAMAS ===
+-- fonogaleria muestra u oculta todos los dibujos para revisarlos.
+do
+    local visible = false
+    local orden = {
+        "pan", "tren", "sol", "flor", "bus", "mano", "mapa", "pato",
+        "gato", "mesa", "perro", "queso", "sopa", "barco", "auto", "banco",
+        "pala", "papa", "bala", "manzana", "pelota", "zapato", "tomate",
+        "conejo", "caballo", "ballena", "mariposa", "elefante",
+        "cocodrilo", "chocolate"
+    }
+
+    COM_AddCommand("fonogaleria", function()
+        visible = not visible
+    end)
+
+    addHook("HUD", function(v)
+        if visible ~= true then return end
+
+        v.fadeScreen(0xFF00, 24)
+
+        local columna, fila = 0, 0
+
+        for _,palabra in ipairs(orden) do
+            local dibujo = v.getSpritePatch(
+                SPR_FONI, fonoSpriteFrames[palabra])
+
+            if dibujo ~= nil then
+                v.drawScaled(
+                    (12 + columna*37)*FRACUNIT,
+                    (20 + fila*40)*FRACUNIT,
+                    FRACUNIT*3/8, dibujo)
+            end
+
+            columna = columna + 1
+
+            if columna == 8 then
+                columna, fila = 0, fila + 1
+            end
+        end
+    end, "game")
+end
+-- === FIN GALERIA ===
