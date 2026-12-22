@@ -10,7 +10,7 @@ local fin = assert(src:find(
 
 TICRATE, PST_LIVE = 35, 0
 V_YELLOWMAP, V_SNAPTOTOP, V_SNAPTORIGHT = 1, 2, 4
-sfx_radio, sfx_itemup = 1, 2
+sfx_radio, sfx_itemup, sfx_fnvict = 1, 2, 3
 gamemap, leveltime, menuactive = 102, 0, false
 
 local hooks, commands, mensajes, dibujos = {}, {}, {}, {}
@@ -18,7 +18,14 @@ local hooks, commands, mensajes, dibujos = {}, {}, {}, {}
 function addHook(nombre, fn) hooks[nombre] = fn end
 function COM_AddCommand(nombre, fn) commands[nombre] = fn end
 function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
-function S_StartSoundAtVolume() end
+local sonidos, ordenes = {}, {}
+fonoTeclasProduccion = {["1"]="1", ["2"]="2", KEYPAD1="1"}
+
+function S_StartSoundAtVolume(_, sonido)
+    sonidos[sonido] = (sonidos[sonido] or 0) + 1
+end
+
+function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
 function fonoObtenerSectorJugador(p) return p.tag end
 
 -- Mismos calculos que G_TicsTo* en SRB2 2.2.15.
@@ -41,7 +48,11 @@ local p = {
 
 consoleplayer = p
 
+local confeti = 0
+
 local v = {
+    fadeScreen=function() end,
+    drawFill=function() confeti = confeti + 1 end,
     drawString=function(_,_,texto)
         dibujos[#dibujos+1] = texto
     end
@@ -208,6 +219,53 @@ assert(hudcontiene("TIEMPO 0:00.00"))
 assert(not hudcontiene("MEJOR 0:05.00"))
 print("OK cronometro y mejor vuelta")
 
+-- Celebracion, record y menu final.
+-- Se vuelve a cargar el codigo para partir sin record.
+assert(load(src:sub(ini, fin-1), "MAPA2"))()
+
+local function pulsar(tecla)
+    return hooks.KeyDown({name=tecla,repeated=false})
+end
+
+local function carreraDe(segundos)
+    empezar()
+    tick(200,305)
+    cruzar(300)
+    for i=1,3 do vueltaDe(segundos) end
+end
+
+carreraDe(3)
+assert(hudcontiene("NUEVO RECORD!"))
+assert(sonidos[sfx_fnvict] > 0)
+
+confeti = 0
+hooks.HUD(v,p)
+assert(confeti == 40)
+
+-- Durante la celebracion todavia se puede correr y no hay menu.
+assert(not hudcontiene("1 - CORRER DE NUEVO"))
+assert(cmd().forwardmove == 50)
+assert(pulsar("1") == nil and #ordenes == 0)
+
+leveltime = leveltime + 5*TICRATE
+assert(hudcontiene("1 - CORRER DE NUEVO"))
+assert(hudcontiene("2 - VOLVER AL INICIO"))
+assert(hudcontiene("TIEMPO TOTAL: 0:09.00"))
+assert(cmd().forwardmove == 0)
+
+assert(pulsar("X") == nil and #ordenes == 0)
+assert(pulsar("1") == true and pulsar("2") == true)
+assert(#ordenes == 1 and ordenes[1] == "map MAPA2")
+
+-- Una carrera mas lenta conserva el record anterior.
+carreraDe(4)
+assert(not hudcontiene("NUEVO RECORD!"))
+assert(hudcontiene("RECORD: 0:09.00"))
+leveltime = leveltime + 5*TICRATE
+assert(pulsar("2") == true)
+assert(#ordenes == 2 and ordenes[2] == "map MAPA0")
+print("OK celebracion, record y menu")
+
 empezar()
 
 cruzar(306)
@@ -248,5 +306,6 @@ dibujos = {}
 hooks.HUD(v,p)
 assert(#dibujos == 0)
 assert(relojMotor)
+assert(pulsar("1") == nil and #ordenes == 2)
 
 print("OK reinicio y aislamiento")

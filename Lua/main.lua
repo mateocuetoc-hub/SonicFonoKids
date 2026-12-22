@@ -5364,6 +5364,11 @@ do
         {tag = 300, desde = 305, nombre = "META"}
     }
     local VUELTAS = 3
+    local CELEBRACION = 5 * TICRATE
+
+    -- Vive fuera de nuevo(): se conserva al repetir la carrera
+    -- y se borra al cerrar el juego.
+    local record = nil
 
     local function nuevo()
         return {
@@ -5436,6 +5441,61 @@ do
         return (carrera.fin or leveltime) - carrera.inicio
     end
 
+    -- Primero cinco segundos de celebracion; despues, el menu.
+    local function menuVisible()
+        return gamemap == MAPA
+            and carrera.fase == "validada"
+            and leveltime - carrera.fin >= CELEBRACION
+    end
+
+    local function dibujarResultado(v, y)
+        local textoRecord = "NUEVO RECORD!"
+
+        if carrera.esRecord ~= true then
+            textoRecord = "RECORD: " .. formatoTiempo(record)
+        end
+
+        v.drawString(160, y, "CARRERA COMPLETADA!",
+            V_YELLOWMAP, "center")
+        v.drawString(160, y + 18,
+            "TIEMPO TOTAL: " .. formatoTiempo(tiempoTotal()),
+            0, "thin-center")
+        v.drawString(160, y + 30,
+            "MEJOR VUELTA: " .. formatoTiempo(carrera.mejorVuelta),
+            0, "thin-center")
+        v.drawString(160, y + 42, textoRecord,
+            V_YELLOWMAP, "thin-center")
+    end
+
+    -- Confeti solo a los costados, para no tapar la pista.
+    local function dibujarConfeti(v)
+        local t = leveltime - carrera.fin
+        local colores = {35, 72, 112, 140, 168, 208}
+
+        for i = 1, 40 do
+            local x = 6 + ((i * 17 + t * (1 + i % 3)) % 59)
+            local y = 60 + ((i * 19 + t * (1 + i % 3)) % 115)
+
+            if i % 2 == 0 then x = 314 - x end
+
+            v.drawFill(x, y, 2 + i % 4, 2 + (i + t) % 4,
+                colores[1 + i % #colores])
+        end
+    end
+
+    local function dibujarMenu(v)
+        v.fadeScreen(0xFF00, 12)
+        dibujarResultado(v, 30)
+
+        v.drawFill(45, 95, 230, 22, 31)
+        v.drawString(160, 102, "1 - CORRER DE NUEVO",
+            V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 123, 230, 22, 31)
+        v.drawString(160, 130, "2 - VOLVER AL INICIO",
+            0, "thin-center")
+    end
+
     -- Mide la vuelta que termina y deja andando la siguiente.
     local function cerrarVuelta()
         local tics = leveltime - carrera.inicioVuelta
@@ -5480,7 +5540,7 @@ do
             return
         end
 
-        if not bloqueado() then return end
+        if not bloqueado() and not menuVisible() then return end
 
         cmd.forwardmove = 0
         cmd.sidemove = 0
@@ -5602,6 +5662,13 @@ do
                 carrera.fin = leveltime
                 carrera.fase = "validada"
 
+                if record == nil or tiempoTotal() < record then
+                    record = tiempoTotal()
+                    carrera.esRecord = true
+                end
+
+                S_StartSoundAtVolume(nil, sfx_fnvict, 160, p)
+
                 CONS_Printf(p, "Carrera completada en "
                     .. formatoTiempo(tiempoTotal())
                     .. ". Mejor vuelta: "
@@ -5651,6 +5718,11 @@ do
             return
         end
 
+        if menuVisible() then
+            dibujarMenu(v)
+            return
+        end
+
         local flags = V_SNAPTOTOP|V_SNAPTORIGHT
 
         v.drawString(
@@ -5695,22 +5767,8 @@ do
 
         elseif carrera.fase == "validada" then
 
-            v.drawString(
-                160, 72, "CARRERA COMPLETADA!",
-                V_YELLOWMAP, "center"
-            )
-
-            v.drawString(
-                160, 90,
-                "TIEMPO TOTAL: " .. formatoTiempo(tiempoTotal()),
-                0, "thin-center"
-            )
-
-            v.drawString(
-                160, 102,
-                "MEJOR VUELTA: " .. formatoTiempo(carrera.mejorVuelta),
-                0, "thin-center"
-            )
+            dibujarConfeti(v)
+            dibujarResultado(v, 72)
 
         elseif leveltime < carrera.avisoHasta then
 
@@ -5722,6 +5780,34 @@ do
         end
 
     end, "game")
+
+    -- Teclas del menu final.
+    addHook("KeyDown", function(evento)
+
+        if evento == nil or evento.repeated == true
+        or menuactive == true
+        or not menuVisible()
+        or consoleplayer == nil then
+            return
+        end
+
+        local tecla = string.upper(tostring(evento.name or ""))
+        local opcion = fonoTeclasProduccion[tecla]
+
+        if opcion ~= "1" and opcion ~= "2" then return end
+
+        -- Una sola eleccion, aunque aprieten varias veces.
+        if carrera.eligio == true then return true end
+        carrera.eligio = true
+
+        if opcion == "1" then
+            COM_BufInsertText(consoleplayer, "map MAPA2")
+        else
+            COM_BufInsertText(consoleplayer, "map MAPA0")
+        end
+
+        return true
+    end)
 
     -- Comando de diagnostico para desarrollo.
     COM_AddCommand("fonocarreraestado", function(p)
