@@ -309,3 +309,41 @@ assert(relojMotor)
 assert(pulsar("1") == nil and #ordenes == 2)
 
 print("OK reinicio y aislamiento")
+
+-- Anillos: aparecen 60 y vuelven a los diez segundos.
+local iniA = assert(src:find("-- === MAPA2: ANILLOS ===", 1, true))
+local finA = assert(src:find("-- === FIN ANILLOS MAPA2 ===", iniA, true))
+
+FRACUNIT, ONFLOORZ, MT_RING = 65536, -2147483648, 1
+local creados = {}
+
+function P_SpawnMobj(_, _, z, tipo)
+    assert(z == ONFLOORZ and tipo == MT_RING)
+    local objeto = {valid=true,z=0}
+    creados[#creados+1] = objeto
+    return objeto
+end
+
+hooks = {}
+assert(load(src:sub(iniA, finA-1), "ANILLOS"))()
+
+gamemap, leveltime = 100, 0
+hooks.MapLoad()
+hooks.ThinkFrame()
+assert(#creados == 0)
+
+gamemap = 102
+hooks.MapLoad()
+assert(#creados == 60 and creados[1].z == 16*FRACUNIT)
+
+creados[7].valid = false
+hooks.ThinkFrame()
+leveltime = 10*TICRATE - 1
+hooks.ThinkFrame()
+assert(#creados == 60)
+
+leveltime = 10*TICRATE
+hooks.ThinkFrame()
+hooks.ThinkFrame()
+assert(#creados == 61)
+print("OK anillos")

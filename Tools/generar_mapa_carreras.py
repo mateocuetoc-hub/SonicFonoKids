@@ -68,6 +68,13 @@ RELIEVE_Y = {336: BAJA, 338: SUBE}               # valle en 337
 RAMPAS_X = (306, 309, 334, 340)
 RAMPAS_Y = (336, 338)
 
+# Impulsores del motor (Thing 545): x, y, angulo. 90 es norte; 270, sur.
+IMPULSORES = (
+    (2240, -1792, 90),    # 313, recta larga hacia CP1
+    (4032, -1200, 90),    # 337, valle de la ruta alternativa
+    (-3136, 2976, 270),   # 327, bajada del lado oeste
+)
+
 def altura_piso(tag, este, norte):
     if tag in RELIEVE_Y:
         return RELIEVE_Y[tag][norte]
@@ -317,6 +324,7 @@ def build_map():
     # Non-blocking native scenery; no enemies or pickups.
     native, _ = decoraciones()
     things = [(-2240, -3584, 0, 1, 0)] + native
+    things += [(x, y, angulo, 545, 0) for x, y, angulo in IMPULSORES]
     lumps = [
         ("MAPA2", b""),
         ("THINGS", pack_records("<hhhhh", things)),

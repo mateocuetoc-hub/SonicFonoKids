@@ -5943,3 +5943,74 @@ do
     end)
 end
 -- === FIN DECORACION MAPA2 ===
+
+-- === MAPA2: ANILLOS ===
+do
+    -- {x, y, paso x, paso y}: filas de cinco al centro de la pista.
+    local filas = {
+        {-448, -3584, 96, 0},   -- 306, subida de la colina
+        {2240, -896, 0, 96},    -- 315
+        {1344, 3584, 96, 0},    -- 319
+        {448, 2688, 0, 96},     -- 321
+        {-1344, 2688, 0, 96},   -- 325
+        {-3136, 1792, 0, 96},   -- 328
+        {-4032, 0, 0, 96},      -- 314
+        {-3136, -2688, 0, 96},  -- 333
+
+        -- Ruta alternativa: mas larga, pero con mas anillos.
+        {3136, -2688, 96, 0},   -- 334
+        {4032, -1792, 0, 96},   -- 336
+        {4032, 0, 0, 96},       -- 338
+        {3136, 896, 96, 0},     -- 340
+    }
+
+    local REAPARECE = 10 * TICRATE
+    local anillos = {}
+
+    local function crear(anillo)
+        local objeto = P_SpawnMobj(
+            anillo.x*FRACUNIT, anillo.y*FRACUNIT, ONFLOORZ, MT_RING)
+
+        if objeto ~= nil and objeto.valid then
+            objeto.z = objeto.z + 16*FRACUNIT
+        end
+
+        anillo.objeto = objeto
+        anillo.vuelve = nil
+    end
+
+    addHook("MapLoad", function()
+        anillos = {}
+
+        if gamemap ~= 102 then return end
+
+        for _,fila in ipairs(filas) do
+            for i = -2, 2 do
+                local anillo = {
+                    x = fila[1] + i*fila[3],
+                    y = fila[2] + i*fila[4]
+                }
+
+                crear(anillo)
+                table.insert(anillos, anillo)
+            end
+        end
+    end)
+
+    -- Cada anillo recogido vuelve a los diez segundos,
+    -- asi tambien hay anillos en la segunda y tercera vuelta.
+    addHook("ThinkFrame", function()
+        if gamemap ~= 102 then return end
+
+        for _,anillo in ipairs(anillos) do
+            if anillo.objeto == nil or anillo.objeto.valid ~= true then
+                if anillo.vuelve == nil then
+                    anillo.vuelve = leveltime + REAPARECE
+                elseif leveltime >= anillo.vuelve then
+                    crear(anillo)
+                end
+            end
+        end
+    end)
+end
+-- === FIN ANILLOS MAPA2 ===

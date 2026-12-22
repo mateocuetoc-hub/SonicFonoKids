@@ -16,7 +16,7 @@ FORMATS = {
     "VERTEXES": "<hh", "SEGS": "<6H", "SSECTORS": "<2H",
     "NODES": "<12h2H", "SECTORS": "<hh8s8shhh",
 }
-COUNTS = (81, 1054, 1828, 596, 1828, 457, 456, 457)
+COUNTS = (84, 1054, 1828, 596, 1828, 457, 456, 457)
 ORDER = (300, 306, 307, 309, 310, 312, 313, 315, 316, 308,
          301, 317, 318, 319, 320, 321, 322, 323, 324, 325,
          311, 302, 326, 327, 328, 329, 330, 314, 303, 331,
@@ -358,7 +358,7 @@ class RacingMapTests(unittest.TestCase):
 
     def test_margin_scenery(self):
 
-        native = self.things[1:]
+        native = self.things[1:-3]
 
         self.assertEqual(len(native),80)
         self.assertEqual(sum(t[3]==1 for t in self.things),1)
@@ -507,6 +507,48 @@ class RacingMapTests(unittest.TestCase):
         self.assertIn("local piso = ONFLOORZ",lua)
         self.assertNotIn("alturas[",lua)
 
+    def test_anillos_e_impulsores(self):
+        planos = {
+            self.sides[front if special==700 else back][-1]
+            for a,b,flags,special,tag,front,back in self.lines if special
+        }
+
+        def en_la_pista(x,y):
+            sector = self.sectors[self.sector_at(x,y)]
+            self.assertIn(sector[2].rstrip(b"\0"),(b"FNTRACK",b"FNALT"))
+            return sector[-1]
+
+        # Cada impulsor apunta hacia la celda siguiente y va en suelo plano.
+        impulsores = self.things[-3:]
+        self.assertEqual([t[3:] for t in impulsores],[(545,0)]*3)
+        rumbos = {90:(0,1),270:(0,-1)}
+
+        for x,y,angulo,kind,flags in impulsores:
+            tag = en_la_pista(x,y)
+            self.assertNotIn(self.sector_at(x,y),planos)
+            ruta = ORDER if tag in ORDER else FORK
+            dx,dy = rumbos[angulo]
+            self.assertEqual(
+                self.tag_at(x+dx*896,y+dy*896),ruta[ruta.index(tag)+1]
+            )
+
+        self.assertEqual(
+            [self.tag_at(t[0],t[1]) for t in impulsores],[313,337,327]
+        )
+
+        lua = (ROOT/"Lua/main.lua").read_text()
+        bloque = lua.split("-- === MAPA2: ANILLOS ===",1)[1]
+        bloque = bloque.split("-- === FIN ANILLOS MAPA2 ===",1)[0]
+        filas = re.findall(
+            r"\{(-?\d+), (-?\d+), (\d+), (\d+)\},\s+-- (\d+)",bloque
+        )
+        self.assertEqual(len(filas),12)
+
+        for fila in filas:
+            x,y,dx,dy,tag = map(int,fila)
+            for i in range(-2,3):
+                self.assertEqual(en_la_pista(x+i*dx,y+i*dy),tag)
+
     def test_generated_art(self):
         result = subprocess.run(
             [sys.executable,
@@ -529,7 +571,7 @@ class RacingMapTests(unittest.TestCase):
 
         native, props = module.decoraciones()
 
-        self.assertEqual(self.things[1:], native)
+        self.assertEqual(self.things[1:-3], native)
 
         source = (ROOT/"Lua/main.lua").read_text()
 
