@@ -55,11 +55,16 @@ local fonoComandosMA = {
     fononivel1 = true, fononivel1auto = true, fononivel1seq = true
 }
 
+-- MAPA2 (carreras) y MAPA3 (silabas) no usan la aventura clasica.
+local function fonoMapaAparte()
+    return gamemap == 102 or gamemap == 103
+end
+
 local function fonoRegistrarComando(nombre, accion)
     COM_AddCommand(nombre, function(player, ...)
         if fonoComandosActividad[nombre] == true then
-            if gamemap == 102 then
-                CONS_Printf(player, "Las actividades educativas no se ejecutan en MAPA2.")
+            if fonoMapaAparte() then
+                CONS_Printf(player, "Vuelve a MAPA0 para iniciar esa actividad.")
                 return
             end
             if player == nil or player.mo == nil or player.mo.valid == false then
@@ -196,7 +201,7 @@ local function mostrarReporte(player)
 end
 
 addHook("PlayerSpawn", function(player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if sesion.jugador == nil then
         iniciarSesion()
     end
@@ -963,7 +968,7 @@ end
 local FONO_HUD_ENTRADA = 12 -- Duracion en tics: aproximadamente 0,34 s.
 
 local function fonoTextoHud(player)
-    if gamemap == 102 then return nil end
+    if fonoMapaAparte() then return nil end
     if gamemap == detectives.mapa
     and detectives.activo == true then
 
@@ -1167,8 +1172,8 @@ bancoPalabras["banco"] = {
     tipo = "distractor_fonologico"
 }
 
-bancoPalabras["banana"] = {
-    texto = "banana",
+bancoPalabras["ballena"] = {
+    texto = "ballena",
     silaba = "BA",
     correcto = false,
     tipo = "distractor_fonologico"
@@ -2811,7 +2816,21 @@ local fonoSpriteFrames = {
     barco = O,    -- O
     banco = P,    -- P
     pala = Q,     -- Q
-    papa = R      -- R
+    papa = R,     -- R
+
+    -- Despues de la Z, SRB2 sigue con los digitos: 0 es el cuadro 26.
+    sol = U,
+    flor = V,
+    pelota = W,
+    zapato = X,
+    tomate = Y,
+    conejo = Z,
+    caballo = 26,
+    ballena = 27,
+    mariposa = 28,
+    elefante = 29,
+    cocodrilo = 30,
+    chocolate = 31
 }
 
 local fonoSpriteStates
@@ -2881,7 +2900,19 @@ freeslot(
     "S_FONO_BARCO",
     "S_FONO_BANCO",
     "S_FONO_PALA",
-    "S_FONO_PAPA"
+    "S_FONO_PAPA",
+    "S_FONO_SOL",
+    "S_FONO_FLOR",
+    "S_FONO_PELOTA",
+    "S_FONO_ZAPATO",
+    "S_FONO_TOMATE",
+    "S_FONO_CONEJO",
+    "S_FONO_CABALLO",
+    "S_FONO_BALLENA",
+    "S_FONO_MARIPOSA",
+    "S_FONO_ELEFANTE",
+    "S_FONO_COCODRILO",
+    "S_FONO_CHOCOLATE"
 )
 
 
@@ -2903,7 +2934,19 @@ fonoSpriteStates = {
     barco = S_FONO_BARCO,
     banco = S_FONO_BANCO,
     pala = S_FONO_PALA,
-    papa = S_FONO_PAPA
+    papa = S_FONO_PAPA,
+    sol = S_FONO_SOL,
+    flor = S_FONO_FLOR,
+    pelota = S_FONO_PELOTA,
+    zapato = S_FONO_ZAPATO,
+    tomate = S_FONO_TOMATE,
+    conejo = S_FONO_CONEJO,
+    caballo = S_FONO_CABALLO,
+    ballena = S_FONO_BALLENA,
+    mariposa = S_FONO_MARIPOSA,
+    elefante = S_FONO_ELEFANTE,
+    cocodrilo = S_FONO_COCODRILO,
+    chocolate = S_FONO_CHOCOLATE
 }
 
 for palabra, estado in pairs(fonoSpriteStates) do
@@ -3417,8 +3460,9 @@ addHook("HUD", function(v, player)
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
     v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 114, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 144, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
+    v.drawString(160, 110, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 130, "3: CIRCUITO DE CARRERAS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 156, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
 
@@ -4023,7 +4067,7 @@ addHook("MapLoad", function()
     end
 
     -- MAPA2 es un modo independiente.
-    if gamemap == 102 then
+    if fonoMapaAparte() then
         local resultados = fonoFlujoSesion.resultados
         fonoReiniciarFlujo()
         fonoFlujoSesion.resultados = resultados
@@ -4088,7 +4132,7 @@ addHook("GameQuit", function()
 end)
 
 addHook("PlayerSpawn", function(player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if fonoFlujoSesion.fase == "juego" then
         CONS_Printf(player, "========== ¡HORA DE JUGAR! ==========")
         CONS_Printf(player, "Explora libremente los actos de Greenflower Zone.")
@@ -4164,8 +4208,7 @@ addHook("PlayerThink", function(player)
         and indice == #fonoActividadesAventura
         and sectorActual == fonoMapaAventura.sectorMeta
         and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX
-        and fonoFlujoSesion.fase ~= "meta_lista"
-        and fonoFlujoSesion.fase ~= "cambiando_juego" then
+        and fonoFlujoSesion.fase == "educativa" then
             fonoRegresarAPosicionSegura(player)
             fonoAvisarPasoBloqueado(player, "META BLOQUEADA",
                 "Meta bloqueada: completa la actividad de transportes.")
@@ -4209,8 +4252,8 @@ addHook("PlayerThink", function(player)
         elseif fonoFlujoSesion.fase == "meta_lista"
         and sectorActual == fonoMapaAventura.sectorMeta
         and player.mo.x >= fonoMapaAventura.limiteMetaX then
-            CONS_Printf(player, "¡Meta alcanzada! Iniciando el premio de juego libre.")
-            fonoIrAlJuegoLibre(player)
+            CONS_Printf(player, "¡Meta alcanzada! Elige tu premio.")
+            fonoFlujoSesion.fase = "eligiendo_premio"
         end
 
         fonoFlujoSesion.sectorAnterior = sectorActual
@@ -4220,6 +4263,78 @@ addHook("PlayerThink", function(player)
     -- En juego libre no interceptamos player.exiting. El motor puede cargar
     -- el acto siguiente normalmente; solo el temporizador ordena volver.
 end)
+
+-- === PREMIO DE LA AVENTURA ===
+do
+    local function eligiendo()
+        return gamemap == fonoFlujoSesion.mapaEducativo
+            and fonoFlujoSesion.fase == "eligiendo_premio"
+    end
+
+    addHook("PlayerCmd", function(player, cmd)
+        if cmd == nil or not eligiendo() then return end
+
+        cmd.forwardmove = 0
+        cmd.sidemove = 0
+        cmd.buttons = 0
+    end)
+
+    addHook("HUD", function(v, player)
+        if player == nil or menuactive == true
+        or not eligiendo() then
+            return
+        end
+
+        local minutos = fonoFlujoSesion.duracionJuegoSegundos / 60
+
+        v.fadeScreen(0xFF00, 16)
+        v.drawString(160, 35, "AVENTURA COMPLETADA!",
+            V_YELLOWMAP, "center")
+        v.drawString(160, 54, "ELIGE TU PREMIO", 0, "thin-center")
+
+        v.drawFill(45, 74, 230, 22, 31)
+        v.drawString(160, 81,
+            "1 - JUEGO LIBRE (" .. tostring(minutos) .. " MIN)",
+            V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 102, 230, 22, 31)
+        v.drawString(160, 109, "2 - CIRCUITO DE CARRERAS",
+            V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 130, 230, 22, 31)
+        v.drawString(160, 137, "3 - VOLVER AL INICIO",
+            0, "thin-center")
+    end, "game")
+
+    addHook("KeyDown", function(evento)
+        if evento == nil or evento.repeated == true
+        or menuactive == true or consoleplayer == nil
+        or not eligiendo() then
+            return
+        end
+
+        local tecla = string.upper(tostring(evento.name or ""))
+        local opcion = fonoTeclasProduccion[tecla]
+
+        if opcion == "1" then
+            fonoIrAlJuegoLibre(consoleplayer)
+        elseif opcion == "2" then
+            -- Mismo aviso de transicion que usa el juego libre.
+            -- Al cargar MAPA2 se conservan los resultados.
+            fonoFlujoSesion.fase = "cambiando_juego"
+            fonoMostrarResumenAventura(consoleplayer)
+            COM_BufInsertText(consoleplayer, "map MAPA2")
+        elseif opcion == "3" then
+            fonoRegresarAlMapaEducativo(consoleplayer,
+                "Aventura completada. ¡Muy bien!")
+        else
+            return
+        end
+
+        return true
+    end)
+end
+-- === FIN PREMIO DE LA AVENTURA ===
 
 -- HUD compacto de aventura y juego libre.
 addHook("HUD", function(v, player)
@@ -4253,7 +4368,7 @@ addHook("HUD", function(v, player)
 end, "game")
 
 addHook("HUD", function(v, player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if player == nil or fonoFlujoSesion.fase ~= "juego" then return end
 
     local total = (fonoFlujoSesion.tiempoJuegoRestante + TICRATE - 1) / TICRATE
@@ -4352,6 +4467,12 @@ addHook("KeyDown", function(evento)
         return true
     end
 
+    if fonoTeclasProduccion[nombreTecla] == "3" then
+        fonoBienvenidaIniciada = true
+        COM_BufInsertText(consoleplayer, "map MAPA2")
+        return true
+    end
+
     if nombreTecla ~= "ENTER"
     and nombreTecla ~= "KEY_ENTER"
     and nombreTecla ~= "1"
@@ -4390,8 +4511,8 @@ COM_AddCommand("fonotiempo", function(player, minutos)
 end)
 
 COM_AddCommand("fonojuegotest", function(player, segundos)
-    if gamemap == 102 then
-        CONS_Printf(player, "Sal de MAPA2 antes de probar el juego libre.")
+    if fonoMapaAparte() then
+        CONS_Printf(player, "Vuelve a MAPA0 antes de probar el juego libre.")
         return
     end
     local valor = tonumber(segundos) or 30
@@ -4476,13 +4597,13 @@ detectives.rondas = {
         { palabra = "mano", silaba = "MA", x = -768, y = -768 },
         { palabra = "pato", silaba = "PA", x =  768, y = -768 },
         { palabra = "pala", silaba = "PA", x = -768, y =  768 },
-        { palabra = "bala", silaba = "BA", x =  768, y =  768 }
+        { palabra = "ballena", silaba = "BA", x =  768, y =  768 }
     },
 
     BA = {
         { palabra = "pato",  silaba = "PA",  x = -768, y = -768 },
         { palabra = "barco", silaba = "BAR", x =  768, y = -768 },
-        { palabra = "bala",  silaba = "BA",  x = -768, y =  768 },
+        { palabra = "ballena", silaba = "BA", x = -768, y =  768 },
         { palabra = "mano",  silaba = "MA",  x =  768, y =  768 }
     },
 
@@ -5260,10 +5381,16 @@ addHook("HUD", function(v, player)
         v.drawString(160, 134,
             "3 - JUEGO LIBRE (" .. duracion .. ")",
             V_YELLOWMAP, "thin-center")
+
+        v.drawFill(45, 155, 230, 22, 31)
+
+        v.drawString(160, 162,
+            "4 - CIRCUITO DE CARRERAS",
+            V_YELLOWMAP, "thin-center")
     end
 
     v.drawString(
-        160, 173,
+        160, 186,
         "J - REPORTE JSON EN CONSOLA",
         0,
         "small-center"
@@ -5296,9 +5423,10 @@ addHook("KeyDown", function(evento)
 
     local opcion = fonoTeclasProduccion[tecla]
 
-    if opcion ~= "1" and opcion ~= "2" and opcion ~= "3" then return end
+    if opcion == nil or opcion == "5" then return end
 
-    if opcion == "3" and not detectives.premioDisponible() then
+    if (opcion == "3" or opcion == "4")
+    and not detectives.premioDisponible() then
         return true
     end
 
@@ -5310,6 +5438,11 @@ addHook("KeyDown", function(evento)
         fonoFlujoSesion.activo = true
 
         fonoIrAlJuegoLibre(player)
+        return true
+    end
+
+    if opcion == "4" then
+        COM_BufInsertText(player, "map MAPA2")
         return true
     end
 
@@ -6014,3 +6147,612 @@ do
     end)
 end
 -- === FIN ANILLOS MAPA2 ===
+
+-- === GALERIA DE PICTOGRAMAS ===
+-- fonogaleria muestra u oculta todos los dibujos para revisarlos.
+do
+    local visible = false
+    local orden = {
+        "pan", "tren", "sol", "flor", "bus", "mano", "mapa", "pato",
+        "gato", "mesa", "perro", "queso", "sopa", "barco", "auto", "banco",
+        "pala", "papa", "bala", "manzana", "pelota", "zapato", "tomate",
+        "conejo", "caballo", "ballena", "mariposa", "elefante",
+        "cocodrilo", "chocolate"
+    }
+
+    COM_AddCommand("fonogaleria", function()
+        visible = not visible
+    end)
+
+    addHook("HUD", function(v)
+        if visible ~= true then return end
+
+        v.fadeScreen(0xFF00, 24)
+
+        local columna, fila = 0, 0
+
+        for _,palabra in ipairs(orden) do
+            local dibujo = v.getSpritePatch(
+                SPR_FONI, fonoSpriteFrames[palabra])
+
+            if dibujo ~= nil then
+                v.drawScaled(
+                    (12 + columna*37)*FRACUNIT,
+                    (20 + fila*40)*FRACUNIT,
+                    FRACUNIT*3/8, dibujo)
+            end
+
+            columna = columna + 1
+
+            if columna == 8 then
+                columna, fila = 0, fila + 1
+            end
+        end
+    end, "game")
+end
+-- === FIN GALERIA ===
+
+-- === MAPA3: RIO DE LAS SILABAS ===
+-- Aparece un dibujo, se salta una vez por silaba sobre el tambor
+-- y se toca la campana para confirmar.
+do
+    freeslot("sfx_fndrum", "sfx_fnbell",
+        "SPR_FCAM", "S_FONO_CAMPANA",
+        "MT_FONO_CAMPANA", "MT_FONO_DIBUJO", "MT_FONO_BARRERA",
+        "S_FONO_CHISPA", "MT_FONO_CHISPA")
+
+    -- Chispa de los fuegos artificiales: sale volando, cae y se apaga.
+    states[S_FONO_CHISPA] = {
+        sprite = SPR_THOK,
+        frame = A|FF_FULLBRIGHT,
+        tics = 32,
+        nextstate = S_NULL
+    }
+
+    mobjinfo[MT_FONO_CHISPA] = {
+        spawnstate = S_FONO_CHISPA,
+        radius = 4*FRACUNIT,
+        height = 8*FRACUNIT,
+        flags = MF_NOBLOCKMAP|MF_NOCLIP|MF_NOCLIPHEIGHT
+    }
+
+    states[S_FONO_CAMPANA] = {
+        sprite = SPR_FCAM,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_CAMPANA
+    }
+
+    mobjinfo[MT_FONO_CAMPANA] = {
+        spawnstate = S_FONO_CAMPANA,
+        radius = 24*FRACUNIT,
+        height = 96*FRACUNIT,
+        flags = MF_NOGRAVITY|MF_NOBLOCKMAP
+    }
+
+    mobjinfo[MT_FONO_DIBUJO] = {
+        spawnstate = S_FONO_PAN,
+        radius = 24*FRACUNIT,
+        height = 96*FRACUNIT,
+        flags = MF_NOGRAVITY|MF_NOBLOCKMAP
+    }
+
+    -- Bloque invisible: cierra el puente donde falta una piedra.
+    -- Lua no puede cambiar las lineas del mapa, por eso es un objeto.
+    mobjinfo[MT_FONO_BARRERA] = {
+        spawnstate = S_INVISIBLE,
+        radius = 48*FRACUNIT,
+        height = 256*FRACUNIT,
+        flags = MF_SOLID|MF_NOGRAVITY
+    }
+
+    local MAPA = 103
+    local META = 420                     -- tag de la orilla norte
+    local PODIO = 421
+    local CELEBRACION = 6*TICRATE
+    local ALTO = 24*FRACUNIT             -- piso del tambor
+    local CENTRO_Y = -512*FRACUNIT
+    local ALCANCE = 192*FRACUNIT
+    local CAMPANA_X, CAMPANA_Y = 288*FRACUNIT, -288*FRACUNIT
+    local DIBUJO_Y = -160*FRACUNIT
+
+    -- Primero el dibujo; despues, sus silabas.
+    local palabras = {
+        {
+            {"pan", "PAN"}, {"tren", "TREN"},
+            {"sol", "SOL"}, {"flor", "FLOR"}
+        },
+        {
+            {"mano", "MA", "NO"}, {"mapa", "MA", "PA"},
+            {"pato", "PA", "TO"}, {"gato", "GA", "TO"},
+            {"mesa", "ME", "SA"}, {"perro", "PE", "RRO"},
+            {"queso", "QUE", "SO"}, {"sopa", "SO", "PA"},
+            {"barco", "BAR", "CO"}
+        },
+        {
+            {"manzana", "MAN", "ZA", "NA"}, {"pelota", "PE", "LO", "TA"},
+            {"zapato", "ZA", "PA", "TO"}, {"tomate", "TO", "MA", "TE"},
+            {"conejo", "CO", "NE", "JO"}, {"caballo", "CA", "BA", "LLO"},
+            {"ballena", "BA", "LLE", "NA"}
+        },
+        {
+            {"mariposa", "MA", "RI", "PO", "SA"},
+            {"elefante", "E", "LE", "FAN", "TE"},
+            {"cocodrilo", "CO", "CO", "DRI", "LO"},
+            {"chocolate", "CHO", "CO", "LA", "TE"}
+        }
+    }
+
+    -- Tipo, x, y, medio ancho y alto del dibujo, y escala.
+    local adornos = {
+        {MT_FONO_CAMPANA, 288, -288, 48, 128, 1},
+        {MT_FONO_TROFEO, 0, 1232, 48, 96, 2},
+
+        {MT_FONO_ESTANTARTE, -240, 680, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 240, 680, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, -240, 1232, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 240, 1232, 48, 128, 1},
+
+        {MT_FONO_JARDINERA, -330, 800, 48, 48, 1},
+        {MT_FONO_JARDINERA, 330, 800, 48, 48, 1},
+        {MT_FONO_JARDINERA, -330, 1024, 48, 48, 1},
+        {MT_FONO_JARDINERA, 330, 1024, 48, 48, 1},
+
+        {MT_FONO_PALMERA, -560, 760, 72, 192, 1},
+        {MT_FONO_PALMERA, 560, 760, 72, 192, 1},
+        {MT_FONO_PALMERA, -520, 1180, 72, 192, 1},
+        {MT_FONO_PALMERA, 520, 1180, 72, 192, 1},
+        {MT_FONO_PALMERA, -560, -112, 72, 192, 1},
+        {MT_FONO_PALMERA, 560, -112, 72, 192, 1}
+    }
+
+    local rio = {}
+
+    -- Seis palabras sin repetir. La dificultad sube de a pares,
+    -- y cada par sale en orden al azar para que no se adivine.
+    local function crearRonda()
+        local bolsas, ronda = {}, {}
+
+        for nivel, lista in ipairs(palabras) do
+            bolsas[nivel] = {}
+            for _, palabra in ipairs(lista) do
+                table.insert(bolsas[nivel], palabra)
+            end
+        end
+
+        for _, par in ipairs({{1, 2}, {2, 3}, {3, 4}}) do
+            local a, b = par[1], par[2]
+            if P_RandomRange(0, 1) == 1 then a, b = b, a end
+
+            for _, nivel in ipairs({a, b}) do
+                local bolsa = bolsas[nivel]
+                table.insert(ronda, table.remove(
+                    bolsa, P_RandomRange(1, #bolsa)))
+            end
+        end
+
+        return ronda
+    end
+
+    local function mostrarDibujo()
+        local objeto = rio.dibujo
+        if objeto == nil or objeto.valid ~= true then return end
+
+        fonoAplicarSpritePalabra(objeto, rio.ronda[rio.indice][1])
+        objeto.scale = 2*FRACUNIT
+    end
+
+    -- La barrera ocupa el lugar de la proxima piedra.
+    local function moverBarrera(numero)
+        for _, bloque in ipairs(rio.barrera) do
+            if bloque.valid then P_RemoveMobj(bloque) end
+        end
+
+        rio.barrera = {}
+        if rio.piedras[numero] == nil then return end
+
+        for x = -96, 96, 96 do
+            table.insert(rio.barrera, P_SpawnMobj(
+                x*FRACUNIT, (numero*96 - 48)*FRACUNIT,
+                ONFLOORZ, MT_FONO_BARRERA))
+        end
+    end
+
+    local function levantarPiedra(numero, player)
+        local piedra = rio.piedras[numero]
+        if piedra == nil then return end
+
+        piedra.floorpic = "FNPLANK"
+        rio.subiendo = numero
+        S_StartSoundAtVolume(nil, sfx_splish, 200, player)
+    end
+
+    -- Sube de a poco; el paso se abre cuando llega arriba.
+    local function moverPiedra()
+        if rio.subiendo == nil then return end
+
+        local piedra = rio.piedras[rio.subiendo]
+        piedra.floorheight = piedra.floorheight + 2*FRACUNIT
+
+        if piedra.floorheight >= 0 then
+            moverBarrera(rio.subiendo + 1)
+            rio.subiendo = nil
+        end
+    end
+
+    local function menuVisible()
+        return gamemap == MAPA and rio.fase == "terminado"
+            and leveltime - rio.fin >= CELEBRACION
+    end
+
+    local function crearAdornos()
+        for _, dato in ipairs(adornos) do
+            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
+                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+
+            if objeto ~= nil and objeto.valid then
+                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
+                objeto.spritexoffset = dato[4]*FRACUNIT
+                objeto.spriteyoffset = dato[5]*FRACUNIT
+                objeto.scale = dato[6]*FRACUNIT
+            end
+        end
+    end
+
+    -- Un estallido de 16 chispas del mismo color sobre la plaza.
+    local function lanzarFuego(player)
+        local colores = {SKINCOLOR_RED, SKINCOLOR_YELLOW,
+            SKINCOLOR_GREEN, SKINCOLOR_CYAN,
+            SKINCOLOR_MAGENTA, SKINCOLOR_ORANGE}
+        local color = colores[P_RandomRange(1, #colores)]
+
+        local x = P_RandomRange(-420, 420)*FRACUNIT
+        local y = P_RandomRange(1120, 1300)*FRACUNIT
+        local z = P_RandomRange(150, 250)*FRACUNIT
+
+        for i = 1, 16 do
+            local chispa = P_SpawnMobj(x, y, z, MT_FONO_CHISPA)
+
+            if chispa ~= nil and chispa.valid then
+                chispa.color = color
+                chispa.scale = FRACUNIT/4
+                P_InstaThrust(chispa, i*ANGLE_22h,
+                    P_RandomRange(3, 8)*FRACUNIT)
+                chispa.momz = P_RandomRange(-2, 8)*FRACUNIT
+            end
+        end
+
+        S_StartSoundAtVolume(nil, sfx_pop, 180, player)
+    end
+
+    local function empezarRonda()
+        rio.ronda = crearRonda()
+        rio.indice = 1
+        rio.fase = "jugando"
+        rio.golpes = 0
+        mostrarDibujo()
+    end
+
+    addHook("MapLoad", function()
+        rio = {golpes = 0, arriba = false, saltando = false,
+            enCampana = false, fase = "inactivo",
+            piedras = {}, barrera = {}}
+
+        if gamemap ~= MAPA then return end
+
+        for sector in sectors.iterate do
+            if sector.tag > 410 and sector.tag <= 416 then
+                rio.piedras[sector.tag - 410] = sector
+            end
+        end
+
+        moverBarrera(1)
+
+        rio.dibujo = P_SpawnMobj(0, DIBUJO_Y, ONFLOORZ, MT_FONO_DIBUJO)
+        if rio.dibujo ~= nil and rio.dibujo.valid then
+            rio.dibujo.z = rio.dibujo.z + 24*FRACUNIT
+        end
+
+        crearAdornos()
+        empezarRonda()
+    end)
+
+    local function contarSaltos(player, mo)
+        if not P_IsObjectOnGround(mo) then
+            -- Bajarse caminando no es un salto.
+            if rio.arriba and (player.pflags & PF_JUMPED) ~= 0 then
+                rio.saltando = true
+            end
+            return
+        end
+
+        local sobreTambor = mo.floorz >= ALTO
+            and P_AproxDistance(mo.x, mo.y - CENTRO_Y) <= ALCANCE
+
+        if sobreTambor and rio.fase == "jugando" then
+            if rio.arriba ~= true then
+                -- Recien se sube: la cuenta parte de cero.
+                rio.golpes = 0
+            elseif rio.saltando then
+                rio.golpes = rio.golpes + 1
+                S_StartSoundAtVolume(nil, sfx_fndrum, 220, player)
+            end
+        end
+
+        rio.arriba = sobreTambor
+        rio.saltando = false
+    end
+
+    local function tocarCampana(player)
+        S_StartSoundAtVolume(nil, sfx_fnbell, 200, player)
+
+        if rio.fase == "terminado" then
+            empezarRonda()
+            return
+        end
+
+        if rio.golpes == 0 then return end
+
+        -- El dibujo ocupa el primer lugar: el resto son silabas.
+        local silabas = #rio.ronda[rio.indice] - 1
+
+        rio.correcto = rio.golpes == silabas
+        rio.fase = "respuesta"
+        rio.mostradas = 0
+        rio.espera = TICRATE
+
+        if rio.correcto then
+            S_StartSoundAtVolume(nil, sfx_itemup, 140, player)
+        end
+    end
+
+    -- Marca la palabra con el tambor, silaba por silaba.
+    local function avanzarRespuesta(player)
+        rio.espera = rio.espera - 1
+        if rio.espera > 0 then return end
+
+        local palabra = rio.ronda[rio.indice]
+
+        if rio.mostradas < #palabra - 1 then
+            rio.mostradas = rio.mostradas + 1
+            rio.espera = 20
+            S_StartSoundAtVolume(nil, sfx_fndrum, 220, player)
+
+            if rio.mostradas == #palabra - 1 then
+                rio.espera = 2*TICRATE
+            end
+            return
+        end
+
+        rio.golpes = 0
+        rio.fase = "jugando"
+
+        -- Si se equivoco, repite la misma palabra.
+        if rio.correcto ~= true then return end
+
+        levantarPiedra(rio.indice, player)
+
+        if rio.indice == #rio.ronda then
+            rio.fase = "puente"
+            if rio.dibujo ~= nil and rio.dibujo.valid then
+                rio.dibujo.flags2 = rio.dibujo.flags2|MF2_DONTDRAW
+            end
+        else
+            rio.indice = rio.indice + 1
+            mostrarDibujo()
+        end
+    end
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= MAPA or rio.fase == "inactivo" then return end
+
+        local player = consoleplayer
+        if player == nil or player.mo == nil
+        or player.mo.valid ~= true then
+            return
+        end
+
+        contarSaltos(player, player.mo)
+        moverPiedra()
+
+        if rio.fase == "respuesta" then
+            avanzarRespuesta(player)
+        elseif rio.fase == "puente" then
+            local tag = player.mo.subsector.sector.tag
+
+            -- Se gana al pararse en el podio.
+            rio.cruzo = rio.cruzo or tag == META or tag == PODIO
+
+            if tag == PODIO and P_IsObjectOnGround(player.mo) then
+                rio.fase = "terminado"
+                rio.fin = leveltime
+                S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
+            end
+        elseif rio.fase == "terminado"
+        and leveltime - rio.fin < CELEBRACION
+        and (leveltime - rio.fin) % 12 == 0 then
+            lanzarFuego(player)
+        end
+
+        -- Suena una vez al llegar; hay que alejarse para repetir.
+        local cerca = P_AproxDistance(
+            player.mo.x - CAMPANA_X, player.mo.y - CAMPANA_Y)
+            <= 64*FRACUNIT
+
+        if cerca and rio.enCampana ~= true
+        and rio.fase ~= "respuesta" then
+            tocarCampana(player)
+        end
+
+        rio.enCampana = cerca
+    end)
+
+    -- Sin poderes en el aire ni giro: solo correr y saltar.
+    addHook("AbilitySpecial", function()
+        if gamemap == MAPA then return true end
+    end)
+
+    addHook("PlayerCmd", function(player, cmd)
+        if gamemap ~= MAPA or cmd == nil then return end
+        cmd.buttons = cmd.buttons & ~BT_SPIN
+
+        if menuVisible() then
+            cmd.forwardmove = 0
+            cmd.sidemove = 0
+            cmd.buttons = 0
+        end
+    end)
+
+    addHook("KeyDown", function(evento)
+        if evento == nil or evento.repeated == true
+        or menuactive == true or consoleplayer == nil
+        or not menuVisible() then
+            return
+        end
+
+        local tecla = string.upper(tostring(evento.name or ""))
+        local opcion = fonoTeclasProduccion[tecla]
+
+        if opcion ~= "1" and opcion ~= "2" then return end
+
+        -- Una sola eleccion, aunque aprieten varias veces.
+        if rio.eligio == true then return true end
+        rio.eligio = true
+
+        if opcion == "1" then
+            COM_BufInsertText(consoleplayer, "map MAPA3")
+        else
+            COM_BufInsertText(consoleplayer, "map MAPA0")
+        end
+
+        return true
+    end)
+
+    local function dibujarFinal(v)
+        if menuVisible() then
+            v.fadeScreen(0xFF00, 12)
+            v.drawString(160, 50, "GANASTE!",
+                V_YELLOWMAP, "center")
+
+            v.drawFill(45, 85, 230, 22, 31)
+            v.drawString(160, 92, "1 - JUGAR DE NUEVO",
+                V_YELLOWMAP, "thin-center")
+
+            v.drawFill(45, 113, 230, 22, 31)
+            v.drawString(160, 120, "2 - VOLVER AL INICIO",
+                0, "thin-center")
+            return
+        end
+
+        -- Confeti a los costados.
+        local t = leveltime - rio.fin
+        local colores = {35, 72, 112, 140, 168, 208}
+
+        for i = 1, 40 do
+            local x = 6 + ((i * 17 + t * (1 + i % 3)) % 59)
+            local y = 60 + ((i * 19 + t * (1 + i % 3)) % 115)
+            if i % 2 == 0 then x = 314 - x end
+
+            v.drawFill(x, y, 2 + i % 4, 2 + (i + t) % 4,
+                colores[1 + i % #colores])
+        end
+
+        -- Letras grandes, como las del nombre del nivel.
+        local texto = "GANASTE!"
+        v.drawLevelTitle(160 - v.levelTitleWidth(texto)/2, 40, texto)
+        v.drawString(160, 72, "CRUZASTE EL RIO DE LAS SILABAS",
+            V_YELLOWMAP, "thin-center")
+    end
+
+    addHook("HUD", function(v, player)
+        if gamemap ~= MAPA or player == nil
+        or menuactive == true or rio.fase == "inactivo" then
+            return
+        end
+
+        -- Abajo al centro: arriba estan los contadores de SRB2.
+        local function titulo(texto)
+            v.drawString(160, 150, texto,
+                V_YELLOWMAP|V_SNAPTOBOTTOM, "center")
+        end
+
+        local function ayuda(texto)
+            v.drawString(160, 168, texto, V_SNAPTOBOTTOM, "thin-center")
+        end
+
+        if rio.fase == "terminado" then
+            dibujarFinal(v)
+            return
+        end
+
+        if rio.fase == "puente" then
+            if rio.cruzo then
+                titulo("LLEGASTE!")
+                ayuda("SUBE AL PODIO")
+            else
+                titulo("PUENTE LISTO!")
+                ayuda("CRUZA AL OTRO LADO DEL RIO")
+            end
+            return
+        end
+
+        local palabra = rio.ronda[rio.indice]
+
+        v.drawString(312, 8,
+            "PALABRA " .. tostring(rio.indice)
+                .. "/" .. tostring(#rio.ronda),
+            V_SNAPTOTOP|V_SNAPTORIGHT, "thin-right")
+
+        if rio.fase == "respuesta" then
+            local texto = ""
+
+            for i = 1, rio.mostradas do
+                if i > 1 then texto = texto .. " - " end
+                texto = texto .. palabra[i + 1]
+            end
+
+            if rio.correcto then
+                v.drawString(160, 134, "MUY BIEN!",
+                    V_SNAPTOBOTTOM, "thin-center")
+            else
+                v.drawString(160, 134, "CASI! ESCUCHA:",
+                    V_SNAPTOBOTTOM, "thin-center")
+            end
+
+            titulo(texto)
+            return
+        end
+
+        if rio.golpes == 0 then
+            titulo(string.upper(palabra[1]))
+
+            if rio.arriba then
+                ayuda("DI LA PALABRA Y SALTA CADA SILABA")
+            else
+                ayuda("SUBETE AL TAMBOR")
+            end
+            return
+        end
+
+        -- Un cuadrado por golpe, hasta ocho.
+        local dibujados = rio.golpes
+        if dibujados > 8 then dibujados = 8 end
+
+        local x = 160 - dibujados*9
+
+        for i = 1, dibujados do
+            v.drawFill(x + (i-1)*18, 146, 16, 16, 31|V_SNAPTOBOTTOM)
+            v.drawFill(x + (i-1)*18 + 2, 148, 12, 12, 73|V_SNAPTOBOTTOM)
+        end
+
+        ayuda("LISTO? TOCA LA CAMPANA")
+    end, "game")
+
+    -- Comando de diagnostico para desarrollo.
+    COM_AddCommand("fonorio", function(player)
+        CONS_Printf(player, "RIO: " .. tostring(rio.fase)
+            .. " | GOLPES: " .. tostring(rio.golpes)
+            .. " | PALABRA: " .. tostring(rio.indice))
+    end)
+end
+-- === FIN RIO DE LAS SILABAS ===

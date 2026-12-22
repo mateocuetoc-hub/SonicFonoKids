@@ -347,3 +347,114 @@ hooks.ThinkFrame()
 hooks.ThinkFrame()
 assert(#creados == 61)
 print("OK anillos")
+
+-- Menu principal: cada tecla abre su modalidad.
+local iniM = assert(src:find(
+    'addHook%("KeyDown", function%(evento%)\n'
+    .. '    if evento == nil or evento%.repeated == true\n'
+    .. '    or menuactive == true or not fonoBienvenidaVisible%(%)', 1))
+local finM = assert(src:find('COM_AddCommand("fonotiempo"', iniM, true))
+
+detectives = {menuSilabas=false, ordenRecorrido={"MA","PA","BA","ME"}}
+fonoTeclasProduccion = {
+    ["1"]="1", ["2"]="2", ["3"]="3", ["4"]="4", ["5"]="5",
+    KEYPAD3="3", NUMPAD3="3"
+}
+consoleplayer = p
+fonoBienvenidaIniciada = false
+function fonoBienvenidaVisible() return not fonoBienvenidaIniciada end
+
+hooks = {}
+assert(load(src:sub(iniM, finM-1), "MENU"))()
+
+local function elegir(teclas)
+    fonoBienvenidaIniciada = false
+    detectives.menuSilabas = false
+    ordenes = {}
+    for _,tecla in ipairs(teclas) do pulsar(tecla) end
+    return ordenes[1], #ordenes
+end
+
+local AVENTURA = "fonoaventura Demo_001 no_registrada"
+assert(elegir({"1"}) == AVENTURA)
+assert(elegir({"ENTER"}) == AVENTURA)
+
+for _,tecla in ipairs({"3","KEYPAD3","NUMPAD3"}) do
+    local orden,total = elegir({tecla,tecla})
+    assert(orden == "map MAPA2" and total == 1)
+end
+
+-- Dentro de Detectives, el 3 sigue siendo BA.
+assert(elegir({"2","3"}) == "map MAPA1")
+assert(detectives.silabaElegida == "BA")
+assert(select(2, elegir({"2"})) == 0 and detectives.menuSilabas)
+assert(select(2, elegir({"4"})) == 0)
+print("OK menu principal")
+
+-- Premios: la carrera se ofrece al terminar cada actividad.
+local function cargar(desde, hasta, nombre)
+    local a = assert(src:find(desde, 1, true))
+    local b = assert(src:find(hasta, a, true))
+    hooks, ordenes = {}, {}
+    assert(load(src:sub(a, b-1), nombre))()
+end
+
+local llamadas = {}
+local function anotar(nombre)
+    return function() llamadas[#llamadas+1] = nombre end
+end
+
+fonoIrAlJuegoLibre = anotar("juego")
+fonoRegresarAlMapaEducativo = anotar("inicio")
+fonoMostrarResumenAventura = anotar("resumen")
+fonoFlujoSesion = {mapaEducativo=100, duracionJuegoSegundos=300}
+
+cargar("-- === PREMIO DE LA AVENTURA ===",
+    "-- === FIN PREMIO DE LA AVENTURA ===", "PREMIO")
+
+local function premio(tecla, fase)
+    gamemap = 100
+    fonoFlujoSesion.fase = fase or "eligiendo_premio"
+    llamadas, ordenes = {}, {}
+    local usada = pulsar(tecla)
+    return usada, table.concat(llamadas, ","), ordenes[1]
+end
+
+local usada, hizo, orden = premio("2")
+assert(usada and hizo == "resumen" and orden == "map MAPA2")
+assert(fonoFlujoSesion.fase == "cambiando_juego")
+assert(pulsar("2") == nil and #ordenes == 1)
+
+usada, hizo, orden = premio("1")
+assert(usada and hizo == "juego" and orden == nil)
+usada, hizo, orden = premio("3")
+assert(usada and hizo == "inicio" and orden == nil)
+usada, hizo = premio("4")
+assert(usada == nil and hizo == "")
+usada, hizo = premio("2", "educativa")
+assert(usada == nil and hizo == "")
+
+fonoFlujoSesion.fase = "eligiendo_premio"
+assert(hudcontiene("1 - JUEGO LIBRE (5 MIN)")
+    or hudcontiene("1 - JUEGO LIBRE (5.0 MIN)"))
+assert(hudcontiene("2 - CIRCUITO DE CARRERAS"))
+assert(cmd().forwardmove == 0)
+fonoFlujoSesion.fase = "educativa"
+assert(cmd().forwardmove == 50)
+
+-- Menu final de Detectives: el 4 solo sirve si ya hay premio.
+cargar("-- Gestionar seleccion.",
+    "-- Recuperar el ultimo reporte completado.", "DETECTIVES")
+
+local hayPremio = false
+function detectives.menuFinalVisible() return true end
+function detectives.premioDisponible() return hayPremio end
+
+sesion = {}
+assert(pulsar("4") == true and #ordenes == 0)
+assert(pulsar("5") == nil and sesion.menu_accion_tic == nil)
+
+hayPremio = true
+assert(pulsar("4") == true and pulsar("4") == true)
+assert(#ordenes == 1 and ordenes[1] == "map MAPA2")
+print("OK premios")
