@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Prueba, compila y abre el juego. Uso: bash probar.sh [MAPA0|MAPA1|MAPA2]
+# Prueba, compila y abre el juego. Uso: bash probar.sh [MAPA0|MAPA1|MAPA2|MAPA3]
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 python3 Tools/generar_mapa_carreras.py
+python3 Tools/generar_mapa_silabas.py
 python3 -m unittest discover -s Tests
 bash build.sh
 

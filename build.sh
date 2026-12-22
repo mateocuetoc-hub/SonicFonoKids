@@ -57,6 +57,12 @@ python3 Tools/generar_mapa_carreras.py --check Maps/MAPA2.wad
 python3 Tools/generar_texturas_carreras.py --check
 cp -- Maps/MAPA2.wad "$BUILD_DIR/Maps/MAPA2.wad"
 test -s SOC/mapa2.soc
+
+# MAPA3: El Rio de las Silabas.
+python3 Tools/generar_mapa_silabas.py --check Maps/MAPA3.wad
+python3 Tools/generar_recursos_silabas.py --check
+cp -- Maps/MAPA3.wad "$BUILD_DIR/Maps/MAPA3.wad"
+test -s SOC/mapa3.soc
 test -s Music/O_FNK01.ogg
 
 test -f Flats/FNPAVE.png
@@ -92,7 +98,7 @@ PY
 
 (
     cd "$BUILD_DIR"
-    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad Maps/MAPA2.wad
+    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad Maps/MAPA2.wad Maps/MAPA3.wad
 )
 
 python3 - "$BUILD_PK3" <<'PY'

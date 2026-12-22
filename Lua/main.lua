@@ -55,11 +55,16 @@ local fonoComandosMA = {
     fononivel1 = true, fononivel1auto = true, fononivel1seq = true
 }
 
+-- MAPA2 (carreras) y MAPA3 (silabas) no usan la aventura clasica.
+local function fonoMapaAparte()
+    return gamemap == 102 or gamemap == 103
+end
+
 local function fonoRegistrarComando(nombre, accion)
     COM_AddCommand(nombre, function(player, ...)
         if fonoComandosActividad[nombre] == true then
-            if gamemap == 102 then
-                CONS_Printf(player, "Las actividades educativas no se ejecutan en MAPA2.")
+            if fonoMapaAparte() then
+                CONS_Printf(player, "Vuelve a MAPA0 para iniciar esa actividad.")
                 return
             end
             if player == nil or player.mo == nil or player.mo.valid == false then
@@ -196,7 +201,7 @@ local function mostrarReporte(player)
 end
 
 addHook("PlayerSpawn", function(player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if sesion.jugador == nil then
         iniciarSesion()
     end
@@ -963,7 +968,7 @@ end
 local FONO_HUD_ENTRADA = 12 -- Duracion en tics: aproximadamente 0,34 s.
 
 local function fonoTextoHud(player)
-    if gamemap == 102 then return nil end
+    if fonoMapaAparte() then return nil end
     if gamemap == detectives.mapa
     and detectives.activo == true then
 
@@ -4062,7 +4067,7 @@ addHook("MapLoad", function()
     end
 
     -- MAPA2 es un modo independiente.
-    if gamemap == 102 then
+    if fonoMapaAparte() then
         local resultados = fonoFlujoSesion.resultados
         fonoReiniciarFlujo()
         fonoFlujoSesion.resultados = resultados
@@ -4127,7 +4132,7 @@ addHook("GameQuit", function()
 end)
 
 addHook("PlayerSpawn", function(player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if fonoFlujoSesion.fase == "juego" then
         CONS_Printf(player, "========== ¡HORA DE JUGAR! ==========")
         CONS_Printf(player, "Explora libremente los actos de Greenflower Zone.")
@@ -4363,7 +4368,7 @@ addHook("HUD", function(v, player)
 end, "game")
 
 addHook("HUD", function(v, player)
-    if gamemap == 102 then return end
+    if fonoMapaAparte() then return end
     if player == nil or fonoFlujoSesion.fase ~= "juego" then return end
 
     local total = (fonoFlujoSesion.tiempoJuegoRestante + TICRATE - 1) / TICRATE
@@ -4506,8 +4511,8 @@ COM_AddCommand("fonotiempo", function(player, minutos)
 end)
 
 COM_AddCommand("fonojuegotest", function(player, segundos)
-    if gamemap == 102 then
-        CONS_Printf(player, "Sal de MAPA2 antes de probar el juego libre.")
+    if fonoMapaAparte() then
+        CONS_Printf(player, "Vuelve a MAPA0 antes de probar el juego libre.")
         return
     end
     local valor = tonumber(segundos) or 30
@@ -6186,3 +6191,110 @@ do
     end, "game")
 end
 -- === FIN GALERIA ===
+
+-- === MAPA3: TAMBOR DE SILABAS ===
+-- Cuenta los saltos que empiezan y terminan sobre el tambor.
+do
+    freeslot("sfx_fndrum")
+
+    local MAPA = 103
+    local ALTO = 24*FRACUNIT             -- piso del tambor
+    local CENTRO_Y = -512*FRACUNIT
+    local ALCANCE = 192*FRACUNIT
+
+    local tambor = {golpes = 0, arriba = false, saltando = false}
+
+    local function sobreTambor(mo)
+        return mo.floorz >= ALTO
+            and P_AproxDistance(mo.x, mo.y - CENTRO_Y) <= ALCANCE
+    end
+
+    addHook("MapLoad", function()
+        tambor = {golpes = 0, arriba = false, saltando = false}
+    end)
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= MAPA then return end
+
+        local player = consoleplayer
+        if player == nil or player.mo == nil
+        or player.mo.valid ~= true then
+            return
+        end
+
+        local mo = player.mo
+
+        if not P_IsObjectOnGround(mo) then
+            -- Bajarse caminando no es un salto.
+            if tambor.arriba and (player.pflags & PF_JUMPED) ~= 0 then
+                tambor.saltando = true
+            end
+            return
+        end
+
+        if sobreTambor(mo) then
+            if tambor.arriba ~= true then
+                -- Recien se sube: la cuenta parte de cero.
+                tambor.golpes = 0
+            elseif tambor.saltando then
+                tambor.golpes = tambor.golpes + 1
+                S_StartSoundAtVolume(nil, sfx_fndrum, 220, player)
+            end
+
+            tambor.arriba = true
+        else
+            tambor.arriba = false
+        end
+
+        tambor.saltando = false
+    end)
+
+    -- Sin poderes en el aire ni giro: solo correr y saltar.
+    addHook("AbilitySpecial", function()
+        if gamemap == MAPA then return true end
+    end)
+
+    addHook("PlayerCmd", function(player, cmd)
+        if gamemap ~= MAPA or cmd == nil then return end
+        cmd.buttons = cmd.buttons & ~BT_SPIN
+    end)
+
+    addHook("HUD", function(v, player)
+        if gamemap ~= MAPA or player == nil
+        or menuactive == true then
+            return
+        end
+
+        -- Abajo al centro: arriba estan los contadores de SRB2.
+        if tambor.golpes == 0 then
+            local texto = "SUBETE AL TAMBOR"
+            if tambor.arriba then texto = "AHORA SALTA!" end
+
+            v.drawString(160, 150, "EL RIO DE LAS SILABAS",
+                V_YELLOWMAP|V_SNAPTOBOTTOM, "center")
+            v.drawString(160, 165, texto, V_SNAPTOBOTTOM, "thin-center")
+            return
+        end
+
+        -- Un cuadrado por golpe, hasta ocho; el numero sigue contando.
+        local dibujados = tambor.golpes
+        if dibujados > 8 then dibujados = 8 end
+
+        local x = 160 - dibujados*9
+
+        for i = 1, dibujados do
+            v.drawFill(x + (i-1)*18, 148, 16, 16, 31|V_SNAPTOBOTTOM)
+            v.drawFill(x + (i-1)*18 + 2, 150, 12, 12, 73|V_SNAPTOBOTTOM)
+        end
+
+        v.drawString(160, 169, "GOLPES: " .. tostring(tambor.golpes),
+            V_SNAPTOBOTTOM, "thin-center")
+    end, "game")
+
+    -- Comando de diagnostico para desarrollo.
+    COM_AddCommand("fonotambor", function(player)
+        CONS_Printf(player, "TAMBOR: " .. tostring(tambor.golpes)
+            .. " | ARRIBA: " .. tostring(tambor.arriba))
+    end)
+end
+-- === FIN TAMBOR DE SILABAS ===
