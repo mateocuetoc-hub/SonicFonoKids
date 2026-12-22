@@ -16,6 +16,10 @@ TECHO = 320
 # Tags que lee Lua/main.lua.
 ORILLA, TAMBOR, RIO, META = 401, 400, 410, 420
 
+# Puente: seis piedras (tags 411 a 416) que parten bajo el agua.
+PIEDRAS, FONDO, AGUA = 6, 96, -48
+NORTE = PIEDRAS*FONDO
+
 # Tambor: centro y medidas. El centro es multiplo de 256 para que
 # el dibujo del parche, de 256x256, quede justo al medio.
 CX, CY, RADIO, LADO, ALTO = 0, -512, 128, 53, 24
@@ -39,16 +43,22 @@ def crear_sectores():
         (caja(-768, n, -r, 0), 0, "FNGRASS", ORILLA),
         (caja(-r, n, r, 0), 0, "FNTRACK", ORILLA),
         (caja(r, n, 768, 0), 0, "FNGRASS", ORILLA),
-        # Rio y orilla norte.
-        (caja(-768, 0, 768, 512), -48, "FNRIO", RIO),
-        (caja(-768, 512, -r, 1280), 0, "FNGRASS", META),
-        (caja(-r, 512, r, 1280), 0, "FNTRACK", META),
-        (caja(r, 512, 768, 1280), 0, "FNGRASS", META),
+        # Rio a los dos lados del puente, y orilla norte.
+        (caja(-768, 0, -r, NORTE), AGUA, "FNRIO", RIO),
+        (caja(r, 0, 768, NORTE), AGUA, "FNRIO", RIO),
+        (caja(-768, NORTE, -r, 1280), 0, "FNGRASS", META),
+        (caja(-r, NORTE, r, 1280), 0, "FNTRACK", META),
+        (caja(r, NORTE, 768, 1280), 0, "FNGRASS", META),
         # Tambor octogonal.
         ([(CX - r, CY - l), (CX - r, CY + l), (CX - l, n), (CX + l, n),
           (CX + r, CY + l), (CX + r, CY - l), (CX + l, s), (CX - l, s)],
          ALTO, "FNDRUM", TAMBOR),
     ]
+    # Las piedras se ven como agua hasta que Lua las levanta.
+    for i in range(PIEDRAS):
+        sectores.append((caja(-r, i*FONDO, r, (i+1)*FONDO),
+                         AGUA, "FNRIO", RIO+1+i))
+
     # Cuatro triangulos de pasto en las esquinas del tambor.
     for puntos in (
         [(CX - r, CY + l), (CX - r, n), (CX - l, n)],
@@ -176,8 +186,8 @@ def crear_mapa():
                 tags = {tag, SECTORES[otro[5]][3]}
                 textura = "FNDRSIDE" if TAMBOR in tags else "FNPKWALL"
                 muro[2:5] = otro[2:5] = [textura, textura, "-"]
-                # 4: dos lados. 1: no se puede pasar hacia el rio.
-                lineas[linea][2] = 4 | (1 if tags == {ORILLA, RIO} else 0)
+                # 4: dos lados. 1: nadie cae al rio, tampoco desde el puente.
+                lineas[linea][2] = 4 | (1 if RIO in tags else 0)
                 lineas[linea][6] = len(lados)
                 direccion = 1
             else:

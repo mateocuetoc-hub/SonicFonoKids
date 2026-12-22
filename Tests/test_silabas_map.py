@@ -1,5 +1,6 @@
 """MAPA3: geometria del rio, empaquetado de recursos y conteo del tambor."""
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -54,7 +55,8 @@ class RioTests(unittest.TestCase):
         self.assertEqual(len(self.sub),len(self.sectores))
         self.assertEqual(len(self.nodos),len(self.sectores)-1)
         tags = Counter(s[6] for s in self.sectores)
-        self.assertEqual((tags[400],tags[410],tags[420]),(1,1,3))
+        self.assertEqual((tags[400],tags[410],tags[420]),(1,2,3))
+        self.assertEqual([tags[t] for t in range(411,417)],[1]*6)
 
         for total,primero in self.sub:
             segs = self.segs[primero:primero+total]
@@ -75,30 +77,61 @@ class RioTests(unittest.TestCase):
             x,y = azar.randint(-767,767),azar.randint(-1279,1279)
             dx,dy = abs(x),abs(y+512)
             borde = max(dx/128,dy/128,(dx+dy)/181)
-            if abs(borde-1) < .02 or y in (0,512):
+            if abs(borde-1) < .02 or dx == 128 or y % 96 == 0:
                 continue
             esperado = (400 if borde<1 else 401 if y<0
-                        else 410 if y<512 else 420)
+                        else 420 if y>576
+                        else 411+y//96 if dx<128 else 410)
             self.assertEqual(self.tag_en(x,y),esperado,(x,y))
 
     def test_rio_cerrado_y_tambor_accesible(self):
-        cerradas = 0
+        cerradas,paso = 0,set()
         for a,b,banderas,especial,tag,frente,atras in self.lineas:
             if atras == 0xffff:
                 self.assertEqual(banderas,1)
                 continue
             tags = {self.sectores[self.lados[s][5]][6] for s in (frente,atras)}
-            self.assertEqual(banderas & 1,tags == {401,410})
-            cerradas += tags == {401,410}
-        self.assertEqual(cerradas,3)
+            self.assertEqual(banderas & 1,410 in tags)
+            cerradas += 410 in tags
+            if tags & set(range(411,417)) and not banderas & 1:
+                paso.add(tuple(sorted(tags)))
+
+        # Bordes del rio: dos por orilla y doce al costado del puente.
+        self.assertEqual(cerradas,16)
+        self.assertEqual(sorted(paso),[
+            (401,411),(411,412),(412,413),(413,414),
+            (414,415),(415,416),(416,420)
+        ])
 
         pisos = {s[6]:s[0] for s in self.sectores}
-        self.assertEqual(pisos,{400:24,401:0,410:-48,420:0})
+        self.assertEqual(pisos,{
+            400:24,401:0,420:0,**{t:-48 for t in range(410,417)}
+        })
 
         x,y,angulo,tipo,_ = self.cosas[0]
         self.assertEqual((angulo,tipo,self.tag_en(x,y)),(90,1,401))
         for x,y,*_ in self.cosas[1:]:
             self.assertIn(self.tag_en(x,y),(401,420))
+
+    def test_palabras_y_silabas(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        bloque = lua.split("local palabras = {",1)[1].split("\n    }\n",1)[0]
+        niveles = bloque.split("\n        {\n")[1:]
+        self.assertEqual(len(niveles),4)
+
+        cuadros = lua.split("local fonoSpriteFrames = {",1)[1].split("\n}",1)[0]
+        con_dibujo = set(re.findall(r"^    (\w+) = ",cuadros,re.M))
+        vistas = []
+
+        for silabas,nivel in enumerate(niveles,1):
+            for fila in re.findall(r"\{(\"[^{}]+)\}",nivel):
+                palabra,*partes = re.findall(r'"(\w+)"',fila)
+                self.assertEqual(len(partes),silabas,palabra)
+                self.assertEqual("".join(partes),palabra.upper())
+                self.assertIn(palabra,con_dibujo)
+                vistas.append(palabra)
+
+        self.assertEqual((len(vistas),len(set(vistas))),(24,24))
 
     def test_generadores(self):
         for nombre in ("mapa","recursos"):
