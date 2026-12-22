@@ -24,15 +24,54 @@ NORTE = PIEDRAS*FONDO
 # el dibujo del parche, de 256x256, quede justo al medio.
 CX, CY, RADIO, LADO, ALTO = 0, -512, 128, 53, 24
 
+# Podio de la llegada: igual de grande, con centro multiplo de 256.
+PODIO, PODIO_Y, FINAL = 421, 1024, 1344
+
 
 def caja(x0, y0, x1, y1):
     return [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
 
 
+def octogono(cy, piso, textura, tag, alrededor, tag_suelo):
+    """Un octogono en x=0 y los cuatro triangulos de sus esquinas."""
+    r, l, s, n = RADIO, LADO, cy - RADIO, cy + RADIO
+    return [
+        ([(-r, cy-l), (-r, cy+l), (-l, n), (l, n),
+          (r, cy+l), (r, cy-l), (l, s), (-l, s)], piso, textura, tag),
+    ] + [
+        (puntos, 0, alrededor, tag_suelo)
+        for puntos in (
+            [(-r, cy+l), (-r, n), (-l, n)],
+            [(l, n), (r, n), (r, cy+l)],
+            [(r, cy-l), (r, s), (l, s)],
+            [(-l, s), (-r, s), (-r, cy-l)],
+        )
+    ]
+
+
+def orilla_norte():
+    """Linea de llegada, plaza de baldosas y pasto a los lados."""
+    xs = (-768, -384, -RADIO, RADIO, 384, 768)
+    ys = (NORTE, 640, PODIO_Y-RADIO, PODIO_Y+RADIO, FINAL)
+    celdas = []
+    for x0, x1 in zip(xs, xs[1:]):
+        for y0, y1 in zip(ys, ys[1:]):
+            centro = x0 == -RADIO
+            if centro and y0 == PODIO_Y-RADIO:
+                continue                    # aqui va el podio
+            if centro and y0 == NORTE:
+                textura = "FNMETA"
+            elif x0 >= -384 and x1 <= 384 and y0 >= 640:
+                textura = "FNPATH"
+            else:
+                textura = "FNGRASS"
+            celdas.append((caja(x0, y0, x1, y1), 0, textura, META))
+    return celdas
+
+
 def crear_sectores():
     """(puntos en sentido horario, piso, textura del piso, tag)."""
-    r, l = RADIO, LADO
-    s, n = CY - r, CY + r
+    r, s, n = RADIO, CY - RADIO, CY + RADIO
     sectores = [
         # Orilla sur, alrededor del tambor.
         (caja(-768, -1280, -r, s), 0, "FNGRASS", ORILLA),
@@ -43,30 +82,18 @@ def crear_sectores():
         (caja(-768, n, -r, 0), 0, "FNGRASS", ORILLA),
         (caja(-r, n, r, 0), 0, "FNTRACK", ORILLA),
         (caja(r, n, 768, 0), 0, "FNGRASS", ORILLA),
-        # Rio a los dos lados del puente, y orilla norte.
+        # Rio a los dos lados del puente.
         (caja(-768, 0, -r, NORTE), AGUA, "FNRIO", RIO),
         (caja(r, 0, 768, NORTE), AGUA, "FNRIO", RIO),
-        (caja(-768, NORTE, -r, 1280), 0, "FNGRASS", META),
-        (caja(-r, NORTE, r, 1280), 0, "FNTRACK", META),
-        (caja(r, NORTE, 768, 1280), 0, "FNGRASS", META),
-        # Tambor octogonal.
-        ([(CX - r, CY - l), (CX - r, CY + l), (CX - l, n), (CX + l, n),
-          (CX + r, CY + l), (CX + r, CY - l), (CX + l, s), (CX - l, s)],
-         ALTO, "FNDRUM", TAMBOR),
     ]
+    sectores += orilla_norte()
+    sectores += octogono(CY, ALTO, "FNDRUM", TAMBOR, "FNGRASS", ORILLA)
+    sectores += octogono(PODIO_Y, ALTO, "FNPODIO", PODIO, "FNPATH", META)
+
     # Las piedras se ven como agua hasta que Lua las levanta.
     for i in range(PIEDRAS):
         sectores.append((caja(-r, i*FONDO, r, (i+1)*FONDO),
                          AGUA, "FNRIO", RIO+1+i))
-
-    # Cuatro triangulos de pasto en las esquinas del tambor.
-    for puntos in (
-        [(CX - r, CY + l), (CX - r, n), (CX - l, n)],
-        [(CX + l, n), (CX + r, n), (CX + r, CY + l)],
-        [(CX + r, CY - l), (CX + r, s), (CX + l, s)],
-        [(CX - l, s), (CX - r, s), (CX - r, CY - l)],
-    ):
-        sectores.append((puntos, 0, "FNGRASS", ORILLA))
 
     return unir_bordes(sectores)
 
@@ -184,7 +211,8 @@ def crear_mapa():
                 linea = bordes[v2, v1]
                 otro = lados[lineas[linea][5]]
                 tags = {tag, SECTORES[otro[5]][3]}
-                textura = "FNDRSIDE" if TAMBOR in tags else "FNPKWALL"
+                textura = ("FNDRSIDE" if tags & {TAMBOR, PODIO}
+                           else "FNPKWALL")
                 muro[2:5] = otro[2:5] = [textura, textura, "-"]
                 # 4: dos lados. 1: nadie cae al rio, tampoco desde el puente.
                 lineas[linea][2] = 4 | (1 if RIO in tags else 0)

@@ -55,7 +55,7 @@ class RioTests(unittest.TestCase):
         self.assertEqual(len(self.sub),len(self.sectores))
         self.assertEqual(len(self.nodos),len(self.sectores)-1)
         tags = Counter(s[6] for s in self.sectores)
-        self.assertEqual((tags[400],tags[410],tags[420]),(1,2,3))
+        self.assertEqual((tags[400],tags[410],tags[421]),(1,2,1))
         self.assertEqual([tags[t] for t in range(411,417)],[1]*6)
 
         for total,primero in self.sub:
@@ -74,12 +74,12 @@ class RioTests(unittest.TestCase):
     def test_bsp_encuentra_cada_zona(self):
         azar = random.Random(3)
         for _ in range(4000):
-            x,y = azar.randint(-767,767),azar.randint(-1279,1279)
-            dx,dy = abs(x),abs(y+512)
+            x,y = azar.randint(-767,767),azar.randint(-1279,1343)
+            dx,dy = abs(x),min(abs(y+512),abs(y-1024))
             borde = max(dx/128,dy/128,(dx+dy)/181)
             if abs(borde-1) < .02 or dx == 128 or y % 96 == 0:
                 continue
-            esperado = (400 if borde<1 else 401 if y<0
+            esperado = ((400 if y<0 else 421) if borde<1 else 401 if y<0
                         else 420 if y>576
                         else 411+y//96 if dx<128 else 410)
             self.assertEqual(self.tag_en(x,y),esperado,(x,y))
@@ -96,8 +96,8 @@ class RioTests(unittest.TestCase):
             if tags & set(range(411,417)) and not banderas & 1:
                 paso.add(tuple(sorted(tags)))
 
-        # Bordes del rio: dos por orilla y doce al costado del puente.
-        self.assertEqual(cerradas,16)
+        # Bordes del rio: las dos orillas y los costados del puente.
+        self.assertEqual(cerradas,18)
         self.assertEqual(sorted(paso),[
             (401,411),(411,412),(412,413),(413,414),
             (414,415),(415,416),(416,420)
@@ -105,13 +105,30 @@ class RioTests(unittest.TestCase):
 
         pisos = {s[6]:s[0] for s in self.sectores}
         self.assertEqual(pisos,{
-            400:24,401:0,420:0,**{t:-48 for t in range(410,417)}
+            400:24,421:24,401:0,420:0,
+            **{t:-48 for t in range(410,417)}
         })
 
         x,y,angulo,tipo,_ = self.cosas[0]
         self.assertEqual((angulo,tipo,self.tag_en(x,y)),(90,1,401))
         for x,y,*_ in self.cosas[1:]:
             self.assertIn(self.tag_en(x,y),(401,420))
+
+    def test_adornos_fuera_del_camino(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        bloque = lua.split("local adornos = {",1)[1].split("\n    }\n",1)[0]
+        adornos = re.findall(
+            r"\{MT_FONO_(\w+), (-?\d+), (-?\d+), (\d+), (\d+), (\d+)\}",bloque)
+        self.assertEqual(len(adornos),16)
+
+        for tipo,*datos in adornos:
+            x,y,ancho,alto,escala = map(int,datos)
+            self.assertIn(self.tag_en(x,y),(401,420),tipo)
+            self.assertLess(alto*escala,320)
+            self.assertLess(abs(x)+ancho*escala,768)
+            # Nada estorba el paso del tambor al podio.
+            if y < 1152:
+                self.assertGreater(abs(x)-ancho*escala,128,tipo)
 
     def test_palabras_y_silabas(self):
         lua = (ROOT/"Lua/main.lua").read_text()

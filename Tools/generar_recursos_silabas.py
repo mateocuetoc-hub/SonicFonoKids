@@ -13,10 +13,21 @@ ROOT = Path(__file__).resolve().parents[1]
 TASA = 22050
 ROJO, DORADO = (196, 58, 48), (236, 180, 62)
 CREMA, CALIPSO = (250, 236, 204), (52, 164, 172)
+AZUL, BLANCO = (44, 84, 168), (250, 250, 244)
 
 
 def parche(x, y):
-    """Parche del tambor: un octogono con anillos y una estrella."""
+    """Parche del tambor."""
+    return disco(x, y, ROJO, CREMA, CALIPSO, 1)
+
+
+def podio(x, y):
+    """Piso del podio: azul, con una estrella mas grande."""
+    return disco(x, y, BLANCO, AZUL, BLANCO, 1.45)
+
+
+def disco(x, y, anillo, fondo, aro, escala):
+    """Un octogono con anillos y una estrella dorada al centro."""
     dx, dy = (x+128) % 256 - 127.5, (y+128) % 256 - 127.5
     borde = max(abs(dx), abs(dy), (abs(dx)+abs(dy)) * 0.7071)
     radio = math.hypot(dx, dy)
@@ -24,17 +35,17 @@ def parche(x, y):
     if borde > 116:
         return DORADO
     if borde > 106:
-        return ROJO
+        return anillo
 
     # Estrella de cinco puntas.
     giro = (math.atan2(dy, dx) + math.pi/2) % (2*math.pi/5)
     punta = abs(giro - math.pi/5) / (math.pi/5)
-    if radio < 20 + 24*punta:
+    if radio < (20 + 24*punta) * escala:
         return DORADO
-    if 62 < radio < 72:
-        return CALIPSO
+    if 72 < radio + 10/escala < 82:
+        return aro
 
-    return tono(CREMA, ruido(x//4, y//4) % 9 - 4)
+    return tono(fondo, ruido(x//4, y//4) % 9 - 4)
 
 
 def costado(x, y):
@@ -114,6 +125,7 @@ def png_transparente(ancho, alto, pixel):
 def texturas():
     return {
         "Flats/FNDRUM.png": png(256, parche),
+        "Flats/FNPODIO.png": png(256, podio),
         "Flats/FNRIO.png": png(64, rio),
         "Flats/FNPLANK.png": png(64, tablas),
         "Textures/FNDRSIDE.png": png(64, costado),

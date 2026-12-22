@@ -6198,7 +6198,23 @@ end
 do
     freeslot("sfx_fndrum", "sfx_fnbell",
         "SPR_FCAM", "S_FONO_CAMPANA",
-        "MT_FONO_CAMPANA", "MT_FONO_DIBUJO", "MT_FONO_BARRERA")
+        "MT_FONO_CAMPANA", "MT_FONO_DIBUJO", "MT_FONO_BARRERA",
+        "S_FONO_CHISPA", "MT_FONO_CHISPA")
+
+    -- Chispa de los fuegos artificiales: sale volando, cae y se apaga.
+    states[S_FONO_CHISPA] = {
+        sprite = SPR_THOK,
+        frame = A|FF_FULLBRIGHT,
+        tics = 32,
+        nextstate = S_NULL
+    }
+
+    mobjinfo[MT_FONO_CHISPA] = {
+        spawnstate = S_FONO_CHISPA,
+        radius = 4*FRACUNIT,
+        height = 8*FRACUNIT,
+        flags = MF_NOBLOCKMAP|MF_NOCLIP|MF_NOCLIPHEIGHT
+    }
 
     states[S_FONO_CAMPANA] = {
         sprite = SPR_FCAM,
@@ -6232,6 +6248,8 @@ do
 
     local MAPA = 103
     local META = 420                     -- tag de la orilla norte
+    local PODIO = 421
+    local CELEBRACION = 6*TICRATE
     local ALTO = 24*FRACUNIT             -- piso del tambor
     local CENTRO_Y = -512*FRACUNIT
     local ALCANCE = 192*FRACUNIT
@@ -6263,6 +6281,29 @@ do
             {"cocodrilo", "CO", "CO", "DRI", "LO"},
             {"chocolate", "CHO", "CO", "LA", "TE"}
         }
+    }
+
+    -- Tipo, x, y, medio ancho y alto del dibujo, y escala.
+    local adornos = {
+        {MT_FONO_CAMPANA, 288, -288, 48, 128, 1},
+        {MT_FONO_TROFEO, 0, 1232, 48, 96, 2},
+
+        {MT_FONO_ESTANTARTE, -240, 680, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 240, 680, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, -240, 1232, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 240, 1232, 48, 128, 1},
+
+        {MT_FONO_JARDINERA, -330, 800, 48, 48, 1},
+        {MT_FONO_JARDINERA, 330, 800, 48, 48, 1},
+        {MT_FONO_JARDINERA, -330, 1024, 48, 48, 1},
+        {MT_FONO_JARDINERA, 330, 1024, 48, 48, 1},
+
+        {MT_FONO_PALMERA, -560, 760, 72, 192, 1},
+        {MT_FONO_PALMERA, 560, 760, 72, 192, 1},
+        {MT_FONO_PALMERA, -520, 1180, 72, 192, 1},
+        {MT_FONO_PALMERA, 520, 1180, 72, 192, 1},
+        {MT_FONO_PALMERA, -560, -112, 72, 192, 1},
+        {MT_FONO_PALMERA, 560, -112, 72, 192, 1}
     }
 
     local rio = {}
@@ -6341,7 +6382,47 @@ do
 
     local function menuVisible()
         return gamemap == MAPA and rio.fase == "terminado"
-            and leveltime - rio.fin >= 4*TICRATE
+            and leveltime - rio.fin >= CELEBRACION
+    end
+
+    local function crearAdornos()
+        for _, dato in ipairs(adornos) do
+            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
+                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+
+            if objeto ~= nil and objeto.valid then
+                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
+                objeto.spritexoffset = dato[4]*FRACUNIT
+                objeto.spriteyoffset = dato[5]*FRACUNIT
+                objeto.scale = dato[6]*FRACUNIT
+            end
+        end
+    end
+
+    -- Un estallido de 16 chispas del mismo color sobre la plaza.
+    local function lanzarFuego(player)
+        local colores = {SKINCOLOR_RED, SKINCOLOR_YELLOW,
+            SKINCOLOR_GREEN, SKINCOLOR_CYAN,
+            SKINCOLOR_MAGENTA, SKINCOLOR_ORANGE}
+        local color = colores[P_RandomRange(1, #colores)]
+
+        local x = P_RandomRange(-420, 420)*FRACUNIT
+        local y = P_RandomRange(1120, 1300)*FRACUNIT
+        local z = P_RandomRange(150, 250)*FRACUNIT
+
+        for i = 1, 16 do
+            local chispa = P_SpawnMobj(x, y, z, MT_FONO_CHISPA)
+
+            if chispa ~= nil and chispa.valid then
+                chispa.color = color
+                chispa.scale = FRACUNIT/4
+                P_InstaThrust(chispa, i*ANGLE_22h,
+                    P_RandomRange(3, 8)*FRACUNIT)
+                chispa.momz = P_RandomRange(-2, 8)*FRACUNIT
+            end
+        end
+
+        S_StartSoundAtVolume(nil, sfx_pop, 180, player)
     end
 
     local function empezarRonda()
@@ -6372,14 +6453,7 @@ do
             rio.dibujo.z = rio.dibujo.z + 24*FRACUNIT
         end
 
-        local campana = P_SpawnMobj(
-            CAMPANA_X, CAMPANA_Y, ONFLOORZ, MT_FONO_CAMPANA)
-        if campana ~= nil and campana.valid then
-            campana.renderflags = campana.renderflags|RF_ABSOLUTEOFFSETS
-            campana.spritexoffset = 48*FRACUNIT
-            campana.spriteyoffset = 128*FRACUNIT
-        end
-
+        crearAdornos()
         empezarRonda()
     end)
 
@@ -6483,11 +6557,21 @@ do
 
         if rio.fase == "respuesta" then
             avanzarRespuesta(player)
-        elseif rio.fase == "puente"
-        and player.mo.subsector.sector.tag == META then
-            rio.fase = "terminado"
-            rio.fin = leveltime
-            S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
+        elseif rio.fase == "puente" then
+            local tag = player.mo.subsector.sector.tag
+
+            -- Se gana al pararse en el podio.
+            rio.cruzo = rio.cruzo or tag == META or tag == PODIO
+
+            if tag == PODIO and P_IsObjectOnGround(player.mo) then
+                rio.fase = "terminado"
+                rio.fin = leveltime
+                S_StartSoundAtVolume(nil, sfx_fnvict, 160, player)
+            end
+        elseif rio.fase == "terminado"
+        and leveltime - rio.fin < CELEBRACION
+        and (leveltime - rio.fin) % 12 == 0 then
+            lanzarFuego(player)
         end
 
         -- Suena una vez al llegar; hay que alejarse para repetir.
@@ -6547,7 +6631,7 @@ do
     local function dibujarFinal(v)
         if menuVisible() then
             v.fadeScreen(0xFF00, 12)
-            v.drawString(160, 50, "CRUZASTE EL RIO!",
+            v.drawString(160, 50, "GANASTE!",
                 V_YELLOWMAP, "center")
 
             v.drawFill(45, 85, 230, 22, 31)
@@ -6573,8 +6657,11 @@ do
                 colores[1 + i % #colores])
         end
 
-        v.drawString(160, 72, "CRUZASTE EL RIO!",
-            V_YELLOWMAP, "center")
+        -- Letras grandes, como las del nombre del nivel.
+        local texto = "GANASTE!"
+        v.drawLevelTitle(160 - v.levelTitleWidth(texto)/2, 40, texto)
+        v.drawString(160, 72, "CRUZASTE EL RIO DE LAS SILABAS",
+            V_YELLOWMAP, "thin-center")
     end
 
     addHook("HUD", function(v, player)
@@ -6599,8 +6686,13 @@ do
         end
 
         if rio.fase == "puente" then
-            titulo("PUENTE LISTO!")
-            ayuda("CRUZA AL OTRO LADO DEL RIO")
+            if rio.cruzo then
+                titulo("LLEGASTE!")
+                ayuda("SUBE AL PODIO")
+            else
+                titulo("PUENTE LISTO!")
+                ayuda("CRUZA AL OTRO LADO DEL RIO")
+            end
             return
         end
 

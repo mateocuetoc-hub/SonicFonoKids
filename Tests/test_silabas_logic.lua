@@ -14,12 +14,19 @@ V_YELLOWMAP, V_SNAPTOBOTTOM, V_SNAPTOTOP, V_SNAPTORIGHT = 0, 0, 0, 0
 SPR_FCAM, S_FONO_CAMPANA, S_FONO_PAN = 1, 1, 2
 MT_FONO_CAMPANA, MT_FONO_DIBUJO, MT_FONO_BARRERA = 1, 2, 3
 sfx_fndrum, sfx_fnbell, sfx_itemup, sfx_fnvict, sfx_splish = 1, 2, 3, 4, 5
-S_INVISIBLE = 3
+S_INVISIBLE, S_NULL, S_FONO_CHISPA, MT_FONO_CHISPA = 3, 0, 4, 4
+MT_FONO_TROFEO, MT_FONO_ESTANTARTE = 5, 6
+MT_FONO_JARDINERA, MT_FONO_PALMERA = 7, 8
+SPR_THOK, MF_NOCLIP, MF_NOCLIPHEIGHT = 2, 8, 16
+ANGLE_22h, sfx_pop = 1, 6
+SKINCOLOR_RED, SKINCOLOR_YELLOW, SKINCOLOR_GREEN = 1, 2, 3
+SKINCOLOR_CYAN, SKINCOLOR_MAGENTA, SKINCOLOR_ORANGE = 4, 5, 6
 states, mobjinfo = {}, {}
 fonoTeclasProduccion = {["1"]="1", ["2"]="2", ["3"]="3"}
 leveltime = 0
 
-local hooks, sonidos, enSuelo, dibujada = {}, {0, 0, 0, 0, 0}, true, nil
+local hooks, enSuelo, dibujada, chispas, adornados = {}, true, nil, 0, 0
+local sonidos = {0, 0, 0, 0, 0, 0}
 local barreras, ordenes, mapa = {}, {}, {}
 function freeslot() end
 function COM_AddCommand() end
@@ -28,9 +35,15 @@ function P_RandomRange(a, b) return math.random(a, b) end
 function P_IsObjectOnGround() return enSuelo end
 function P_AproxDistance(x, y) return math.abs(x) + math.abs(y) end
 function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
+function P_InstaThrust(_, angulo, fuerza) assert(angulo and fuerza) end
 function P_RemoveMobj(o) o.valid = false barreras[o] = nil end
 function P_SpawnMobj(_, y, _, tipo)
     local o = {valid=true, z=0, renderflags=0, flags2=0}
+    assert(tipo ~= nil)
+    if tipo == MT_FONO_CHISPA then chispas = chispas + 1 end
+    if tipo == MT_FONO_CAMPANA or tipo >= MT_FONO_TROFEO then
+        adornados = adornados + 1
+    end
     if tipo == MT_FONO_BARRERA then
         barreras[o] = math.floor(y / FRACUNIT / 96) + 1
     end
@@ -62,7 +75,7 @@ assert(load(src:sub(ini, fin-1), "RIO"))()
 local function suelo(x, y, piso)
     enSuelo, consoleplayer.pflags = true, 0
     mo.x, mo.y, mo.floorz = x*FRACUNIT, y*FRACUNIT, piso*FRACUNIT
-    mo.subsector.sector.tag = y > 576 and 420 or 401
+    mo.subsector.sector.tag = y == 1024 and 421 or y > 576 and 420 or 401
     leveltime = leveltime + 1
     hooks.ThinkFrame()
 end
@@ -83,6 +96,8 @@ local function pantalla()
     local textos, cuadros = {}, 0
     hooks.HUD({
         fadeScreen=function() end,
+        levelTitleWidth=function() return 100 end,
+        drawLevelTitle=function(_, _, t) textos[t] = true end,
         drawFill=function() cuadros = cuadros + 1 end,
         drawString=function(_, _, t) textos[t] = true end
     }, consoleplayer)
@@ -126,6 +141,7 @@ hooks.MapLoad()
 pasto()
 assert(hud("SUBETE AL TAMBOR") and hud(dibujada:upper()))
 revisarPuente(0)
+assert(adornados == 16)
 
 -- Subir caminando o de un salto no cuenta como golpe.
 arriba()
@@ -195,11 +211,20 @@ for ronda = 1, 40 do
     assert(hud("PUENTE LISTO!") and hooks.KeyDown({name="1"}) == nil)
 
     suelo(0, 700, 0)
-    assert(hud("CRUZASTE EL RIO!") and sonidos[4] == ronda)
+    assert(hud("LLEGASTE!") and hud("SUBE AL PODIO"))
+    assert(sonidos[4] == ronda - 1 and chispas == 0)
+
+    suelo(0, 1024, 24)
+    assert(hud("GANASTE!") and sonidos[4] == ronda)
     assert(not hud("1 - JUGAR DE NUEVO"))
     assert(hooks.KeyDown({name="1"}) == nil and #ordenes == 0)
 
-    for t = 1, 4*TICRATE do suelo(0, 700, 0) end
+    -- Fuegos artificiales durante la celebracion, y despues se apagan.
+    for t = 1, 6*TICRATE do suelo(0, 1024, 24) end
+    assert(chispas == 16*17)
+    for t = 1, 100 do suelo(0, 1024, 24) end
+    assert(chispas == 16*17)
+    chispas = 0
     assert(hud("1 - JUGAR DE NUEVO") and hud("2 - VOLVER AL INICIO"))
 
     local quieto = {forwardmove=50, sidemove=50, buttons=BT_JUMP}
