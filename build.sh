@@ -54,6 +54,7 @@ cp -- Maps/MAPA1.wad "$BUILD_DIR/Maps/MAPA1.wad"
 
 # Check the racing prototype before replacing any previously valid package.
 python3 Tools/generar_mapa_carreras.py --check Maps/MAPA2.wad
+python3 Tools/generar_texturas_carreras.py --check
 cp -- Maps/MAPA2.wad "$BUILD_DIR/Maps/MAPA2.wad"
 test -s SOC/mapa2.soc
 test -s Music/O_FNK01.ogg

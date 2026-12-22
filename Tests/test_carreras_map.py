@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import importlib.util
 from pathlib import Path
 import struct
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ FORMATS = {
     "VERTEXES": "<hh", "SEGS": "<6H", "SSECTORS": "<2H",
     "NODES": "<12h2H", "SECTORS": "<hh8s8shhh",
 }
-COUNTS = (1, 122, 164, 80, 164, 41, 40, 41)
+COUNTS = (81, 1054, 1828, 596, 1828, 457, 456, 457)
 ORDER = (300, 306, 307, 309, 310, 312, 313, 315, 316, 308,
          301, 317, 318, 319, 320, 321, 322, 323, 324, 325,
          311, 302, 326, 327, 328, 329, 330, 314, 303, 331,
@@ -41,6 +42,57 @@ EXPECTED = {
     if tag is not None
 }
 
+def subdivisiones():
+    pieces = {}
+
+    positions = {
+        (col,row):tag
+        for row,tags in enumerate(ROWS)
+        for col,tag in enumerate(tags)
+        if tag is not None
+    }
+
+    for (col,row),tag in positions.items():
+        xs = (0,192,416,480,704,896) if col in (2,3) else (0,192,704,896)
+        ys = (0,192,416,480,704,896) if row in (3,6) else (0,192,704,896)
+
+        for l,r in zip(xs,xs[1:]):
+            for b,t in zip(ys,ys[1:]):
+                west,east = r<=192,l>=704
+                south,north = t<=192,b>=704
+
+                side_x = west or east
+                side_y = south or north
+
+                open_x = (col+(-1 if west else 1),row) in positions
+                open_y = (col,row+(-1 if south else 1)) in positions
+
+                road = (
+                    (not side_x and not side_y)
+                    or (side_x and not side_y and open_x)
+                    or (side_y and not side_x and open_y)
+                )
+
+                flat = b"FNGRASS"
+
+                if road:
+                    flat = b"FNALT" if tag>=334 else b"FNTRACK"
+
+                    if tag==300 and (l,r)==(416,480):
+                        flat = b"FNMETA"
+                    elif (
+                        (tag==302 and (l,r)==(416,480))
+                        or (tag in (301,303) and (b,t)==(416,480))
+                    ):
+                        flat = b"FNCPMARK"
+
+                pieces[
+                    (tag,(Y[row]+t,Y[row]+b,X[col]+l,X[col]+r))
+                ] = flat
+
+    return pieces
+
+SUBCELLS = subdivisiones()
 
 def read_map():
     raw = MAP.read_bytes()
@@ -84,15 +136,23 @@ class RacingMapTests(unittest.TestCase):
     def test_grid_tags_and_surfaces(self):
         self.assertEqual(len(self.tags), 41)
         self.assertEqual(set(self.tags), set(range(300, 341)))
-        self.assertEqual(sorted(self.ss_sector), list(range(41)))
-        self.assertEqual({self.sectors[sec][-1]: b for sec,b in zip(self.ss_sector,self.bounds)}, EXPECTED)
+        self.assertEqual(sorted(self.ss_sector), list(range(457)))
+        actual = {
+            (self.sectors[sec][-1],box):
+            self.sectors[sec][2].rstrip(b"\0")
+            for sec,box in zip(self.ss_sector,self.bounds)
+        }
+        self.assertEqual(actual,SUBCELLS)
+        self.assertEqual(
+            Counter(actual.values()),
+            {b"FNGRASS":284,b"FNTRACK":146,b"FNALT":23,
+             b"FNCPMARK":3,b"FNMETA":1}
+        )
         self.assertEqual(len(set(self.v)), len(self.v))
         for sector in self.sectors:
             floor, ceiling, flat, sky, light, special, tag = sector
             self.assertEqual((floor, ceiling, special), (0, 320, 0))
             self.assertEqual(sky, b"F_SKY1\0\0")
-            self.assertEqual(flat.rstrip(b"\0"), b"FNCOURT" if tag == 300 else
-                             b"FNPATH" if tag in (301,302,303) or tag >= 334 else b"FNPAVE")
             self.assertGreaterEqual(light, 224)
         # Rectangles exactly cover the ring and none overlap the central void.
         area = sum((top-bottom)*(right-left) for top,bottom,left,right in self.bounds)
@@ -127,7 +187,7 @@ class RacingMapTests(unittest.TestCase):
                     self.assertFalse(min(p[0],q[0])<x<max(p[0],q[0]))
             if back == 0xffff:
                 self.assertEqual(flags,1)
-                self.assertEqual(self.sides[front][4], b"FNWALL\0\0")
+                self.assertEqual(self.sides[front][4], b"FNPKWALL")
                 boundary["solid"] += 1
             else:
                 self.assertEqual(flags,4)
@@ -136,7 +196,7 @@ class RacingMapTests(unittest.TestCase):
                 self.assertEqual(self.sides[front][4],b"-\0\0\0\0\0\0\0")
                 self.assertEqual(self.sides[back][4],b"-\0\0\0\0\0\0\0")
                 sides_seen[back] += 1
-        self.assertEqual(boundary, {"solid":80})
+        self.assertEqual(boundary, {"solid":280})
         self.assertEqual(sides_seen, Counter(range(len(self.sides))))
         self.assertEqual(used_vertices, set(range(len(self.v))))
         for side in self.sides:
@@ -144,7 +204,7 @@ class RacingMapTests(unittest.TestCase):
 
         # Expected edges are derived from the intended grid, not the generator.
         expected = defaultdict(list)
-        for tag,(top,bottom,left,right) in EXPECTED.items():
+        for tag,(top,bottom,left,right) in SUBCELLS:
             corners = [(left,bottom),(left,top),(right,top),(right,bottom)]
             for a,b in zip(corners,corners[1:]+corners[:1]):
                 expected[tuple(sorted((a,b)))].append(tag)
@@ -188,16 +248,19 @@ class RacingMapTests(unittest.TestCase):
             self.assertEqual(used[i,0],1)
             self.assertEqual(used[i,1],int(line[6]!=0xffff))
 
-    def tag_at(self,x,y):
+    def sector_at(self,x,y):
         # BSP classification is meaningful only for points inside track geometry.
         child = len(self.nodes)-1
         for _ in range(len(self.nodes)+1):
             if child & 0x8000:
-                return self.sectors[self.ss_sector[child & 0x7fff]][-1]
+                return self.ss_sector[child & 0x7fff]
             x0,y0,dx,dy = self.nodes[child][:4]
             cross = dx*(y-y0)-dy*(x-x0)
             child = self.nodes[child][12 if cross<0 else 13]
         self.fail("BSP cycle")
+
+    def tag_at(self,x,y):
+        return self.sectors[self.sector_at(x,y)][-1]
 
     def test_bsp_children_bounds_and_partition(self):
         leaves, nodes = Counter(), Counter()
@@ -225,12 +288,12 @@ class RacingMapTests(unittest.TestCase):
             return (max(right[0],left[0]),min(right[1],left[1]),
                     min(right[2],left[2]),max(right[3],left[3]))
         self.assertEqual(visit(len(self.nodes)-1,len(self.nodes)),(4032,-4032,-4480,4480))
-        self.assertEqual(leaves,Counter(range(41)))
-        self.assertEqual(nodes,Counter(range(40)))
-        for tag,(t,b,l,r) in EXPECTED.items():
+        self.assertEqual(leaves,Counter(range(457)))
+        self.assertEqual(nodes,Counter(range(456)))
+        for i,(t,b,l,r) in enumerate(self.bounds):
             for xf in (1,2,3):
                 for yf in (1,2,3):
-                    self.assertEqual(self.tag_at(l+(r-l)*xf//4,b+(t-b)*yf//4),tag)
+                    self.assertEqual(self.sector_at(l+(r-l)*xf//4,b+(t-b)*yf//4),self.ss_sector[i])
 
     def test_route_checkpoints_and_spawn(self):
         graph = defaultdict(set)
@@ -239,6 +302,7 @@ class RacingMapTests(unittest.TestCase):
                 continue
             self.assertEqual(line[2],4)
             a,b = (self.sectors[self.sides[line[i]][-1]][-1] for i in (5,6))
+            if a==b: continue
             graph[a].add(b)
             graph[b].add(a)
         expected_graph = defaultdict(set)
@@ -272,11 +336,102 @@ class RacingMapTests(unittest.TestCase):
                 {300:305,301:308,302:311,303:314}
             )
 
-        self.assertEqual(self.things,[(-2240,-3584,0,1,0)])
+        self.assertEqual(self.things[0],(-2240,-3584,0,1,0))
         x,y,*_ = self.things[0]
         self.assertEqual(self.tag_at(x,y),305)
         top,bottom,left,right = EXPECTED[305]
         self.assertGreaterEqual(min(x-left,right-x,y-bottom,top-y),448)
+
+
+    def test_margin_scenery(self):
+
+        native = self.things[1:]
+
+        self.assertEqual(len(native),80)
+        self.assertEqual(sum(t[3]==1 for t in self.things),1)
+        self.assertEqual(set(t[3] for t in native),{800,801})
+
+        source = (ROOT/"Lua/main.lua").read_text()
+
+        block = source.split(
+            "-- === MAPA2: DECORACION DEL PARQUE ===",1
+        )[1]
+
+        block = block.split(
+            "-- === FIN DECORACION MAPA2 ===",1
+        )[0]
+
+        props = [
+            (int(tag),int(x),int(y),kind)
+            for tag,x,y,kind in re.findall(
+                r'\{(\d+), (-?\d+), (-?\d+), "(\w+)"\}',
+                block
+            )
+        ]
+
+        self.assertEqual(
+            Counter(p[3] for p in props),
+            {"bandera":8,"palmera":18,"jardinera":19}
+        )
+
+        posiciones = []
+
+        def verify_margin(x,y,tag):
+
+            top,bottom,left,right = EXPECTED[tag]
+
+            self.assertEqual(self.tag_at(x,y),tag)
+            self.assertEqual(
+                self.sectors[self.sector_at(x,y)][2].rstrip(b"\0"),
+                b"FNGRASS"
+            )
+
+            self.assertEqual(
+                min(x-left,right-x,y-bottom,top-y),128
+            )
+
+            for T,B,L,R in EXPECTED.values():
+
+                self.assertFalse(
+                    (x-left==128 and R==left and B<=y<=T) or
+                    (right-x==128 and L==right and B<=y<=T) or
+                    (y-bottom==128 and T==bottom and L<=x<=R) or
+                    (top-y==128 and B==top and L<=x<=R)
+                )
+
+            for px,py in posiciones:
+                self.assertGreaterEqual(
+                    (x-px)**2+(y-py)**2,96**2
+                )
+
+            posiciones.append((x,y))
+
+        for x,y,angle,kind,flags in native:
+
+            self.assertEqual((angle,flags),(0,0))
+            verify_margin(x,y,self.tag_at(x,y))
+
+        banners = Counter()
+
+        for tag,x,y,kind in props:
+
+            verify_margin(x,y,tag)
+
+            if kind == "bandera":
+                banners[tag] += 1
+
+        self.assertEqual(
+            banners,{300:2,301:2,302:2,303:2}
+        )
+
+    def test_generated_art(self):
+        result = subprocess.run(
+            [sys.executable,
+             str(ROOT/"Tools/generar_texturas_carreras.py"),
+             "--check"],
+            cwd=ROOT,capture_output=True,text=True
+        )
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_deterministic_and_check_mode(self):
         name = "generar_mapa_carreras"
@@ -288,6 +443,16 @@ class RacingMapTests(unittest.TestCase):
         expected = MAP.read_bytes()
         self.assertEqual(module.build_map(),expected)
         self.assertEqual(module.build_map(),expected)
+
+        native, props = module.decoraciones()
+
+        self.assertEqual(self.things[1:], native)
+
+        source = (ROOT/"Lua/main.lua").read_text()
+
+        for tag,x,y,kind in props:
+            self.assertEqual(source.count(
+                f'{{{tag}, {x}, {y}, "{kind}"}}'),1)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)/"map.wad"
             subprocess.run([sys.executable,str(generator),str(p)],check=True,capture_output=True)

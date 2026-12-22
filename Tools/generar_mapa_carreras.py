@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Maps/MAPA2.wad"
-WALL = "FNWALL"
+WALL = "FNPKWALL"
 FLOOR = "FNPAVE"
 SKY = "F_SKY1"
 
@@ -54,13 +54,144 @@ TAGS = (
     (None, 326, 302, 311, None, 320, 319, 318, None, None),
 )
 
-ROOMS = [
-    Room(X[col], Y[row], X[col+1], Y[row+1], tag, 248,
-         floor_flat="FNCOURT" if tag == 300 else
-         "FNPATH" if tag in (301, 302, 303) or tag >= 334 else FLOOR)
-    for row, tags in enumerate(TAGS) for col, tag in enumerate(tags)
-    if tag is not None
-]
+
+def cortes(extra):
+    return (0,192,416,480,704,896) if extra else (0,192,704,896)
+
+def crear_sectores():
+    occupied = {
+        (col,row)
+        for row,tags in enumerate(TAGS)
+        for col,tag in enumerate(tags)
+        if tag is not None
+    }
+
+    rooms = []
+
+    for row,tags in enumerate(TAGS):
+        for col,tag in enumerate(tags):
+            if tag is None:
+                continue
+
+            xs = cortes(col in (2,3))
+            ys = cortes(row in (3,6))
+
+            for a,b in zip(xs,xs[1:]):
+                for c,d in zip(ys,ys[1:]):
+                    u,v = (a+b)//2,(c+d)//2
+
+                    horizontal = u<192 or u>=704
+                    vertical = v<192 or v>=704
+
+                    dx = -1 if u<192 else 1
+                    dy = -1 if v<192 else 1
+
+                    road = (
+                        (not horizontal and not vertical)
+                        or (
+                            horizontal and not vertical
+                            and (col+dx,row) in occupied
+                        )
+                        or (
+                            vertical and not horizontal
+                            and (col,row+dy) in occupied
+                        )
+                    )
+
+                    flat = "FNGRASS"
+
+                    if road:
+                        flat = "FNALT" if tag>=334 else "FNTRACK"
+
+                        if tag==300 and 416<=u<480:
+                            flat = "FNMETA"
+
+                        elif (
+                            (tag==302 and 416<=u<480)
+                            or (tag in (301,303) and 416<=v<480)
+                        ):
+                            flat = "FNCPMARK"
+
+                    rooms.append(
+                        Room(
+                            X[col]+a,Y[row]+c,
+                            X[col]+b,Y[row]+d,
+                            tag,248,
+                            floor_flat=flat
+                        )
+                    )
+
+    return rooms
+
+
+ROOMS = crear_sectores()
+
+
+def decoraciones():
+    """Native Things and custom sprites at solid wall margins."""
+    native, custom = [], []
+
+    occupied = {
+        (col,row)
+        for row,tags in enumerate(TAGS)
+        for col,tag in enumerate(tags)
+        if tag is not None
+    }
+
+    for row,tags in enumerate(TAGS):
+        for col,tag in enumerate(tags):
+
+            if tag is None:
+                continue
+
+            cx = (X[col]+X[col+1])//2
+            cy = (Y[row]+Y[row+1])//2
+
+            walls = [
+                (dx,dy)
+                for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))
+                if (col+dx,row+dy) not in occupied
+            ]
+
+            def position(dx,dy,offset):
+                return (
+                    cx+dx*320-dy*offset,
+                    cy+dy*320+dx*offset
+                )
+
+            # Flores y girasoles animados.
+            for i,(dx,dy) in enumerate(walls):
+
+                x,y = position(
+                    dx,dy,208 if tag%2==0 else -208
+                )
+
+                kind = 801 if (tag+i)%3==0 else 800
+
+                native.append((x,y,0,kind,0))
+
+            # Dos estandartes en la meta y cada CP.
+            if tag in (300,301,302,303):
+
+                for dx,dy in walls:
+
+                    x,y = position(dx,dy,0)
+                    custom.append((tag,x,y,"bandera"))
+
+            else:
+
+                dx,dy = walls[tag % len(walls)]
+                x,y = position(dx,dy,0)
+
+                kind = "palmera" if (
+                    (tag<334 and tag%2==0)
+                    or tag in (335,337,339)
+                ) else "jardinera"
+
+                custom.append((tag,x,y,kind))
+
+    return native, custom
+
 
 def name8(name):
     raw = name.encode("ascii")
@@ -147,8 +278,9 @@ def build_map():
     sectors = [(r.floor, r.ceiling, name8(r.floor_flat), name8(r.ceiling_flat),
                 r.light, 0, r.tag) for r in ROOMS]
     # Player 1: south straight, tag 305, 448 units before the meta sector.
-    # No decoration, enemies, pickups or star posts in this first delivery.
-    things = [(-2240, -3584, 0, 1, 0)]
+    # Non-blocking native scenery; no enemies or pickups.
+    native, _ = decoraciones()
+    things = [(-2240, -3584, 0, 1, 0)] + native
     lumps = [
         ("MAPA2", b""),
         ("THINGS", pack_records("<hhhhh", things)),
