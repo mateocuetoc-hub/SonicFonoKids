@@ -99,6 +99,7 @@ class PackageTests(unittest.TestCase):
             'Maps/MAPA2.wad': b'invalid-wad',
             'Tools/generar_mapa_carreras.py': b'raise SystemExit(1)\n',
             'SOC/mapa2.soc': b'',
+            'Flats/FNGRASS.png': b'invalid-texture',
         }
         for rel, bad in failures.items():
             with self.subTest(resource=rel):
