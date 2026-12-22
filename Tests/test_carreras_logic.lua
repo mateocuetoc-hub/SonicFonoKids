@@ -103,12 +103,11 @@ local comun = {
     331,332,333,304,305,300
 }
 
-local function recorrer(ruta)
-    empezar()
+local principal = {313,315,316,308}
+local alternativa = {334,335,336,337,338,339,340,308}
 
-    for _,tag in ipairs({300,306,307,309,310,312}) do
-        cruzar(tag)
-    end
+local function darVuelta(ruta)
+    for _,tag in ipairs({306,307,309,310,312}) do cruzar(tag) end
 
     estado("CP: 0/3 | SIGUIENTE: CP1")
 
@@ -117,19 +116,51 @@ local function recorrer(ruta)
     estado("CP: 0/3 | SIGUIENTE: CP1 | SECTOR: 308")
 
     for _,tag in ipairs(comun) do cruzar(tag) end
-
-    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
-
-    cruzar(305)
-    cruzar(300)
-
-    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
 end
 
-recorrer({313,315,316,308})
+-- Una carrera completa: una ruta por cada vuelta.
+local function correr(rutas)
+    empezar()
+    tick(200,305)
+    cruzar(300)
+
+    estado("VUELTA: 1/3")
+    assert(hudcontiene("VUELTA 1/3"))
+
+    darVuelta(rutas[1])
+    estado("carrera | CP: 0/3 | SIGUIENTE: CP1")
+    estado("VUELTA: 2/3")
+    assert(hudcontiene("VUELTA 2/3"))
+    assert(hudcontiene("VUELTA 2!"))
+
+    -- Retroceder y volver a pisar la meta no suma vueltas.
+    cruzar(305)
+    cruzar(300)
+    estado("carrera | CP: 0/3 | SIGUIENTE: CP1")
+    estado("VUELTA: 2/3")
+
+    darVuelta(rutas[2])
+    estado("VUELTA: 3/3")
+    assert(hudcontiene("ULTIMA VUELTA!"))
+    assert(not hudcontiene("CARRERA COMPLETADA!"))
+
+    darVuelta(rutas[3])
+    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
+    estado("VUELTA: 3/3")
+    assert(hudcontiene("CARRERA COMPLETADA!"))
+
+    -- Seguir corriendo despues del final no cambia nada.
+    cruzar(305)
+    cruzar(300)
+    estado("validada | CP: 3/3 | SIGUIENTE: COMPLETADO")
+    estado("VUELTA: 3/3")
+end
+
+correr({principal,principal,principal})
 print("OK ruta principal")
 
-recorrer({334,335,336,337,338,339,340,308})
+correr({alternativa,alternativa,alternativa})
+correr({principal,alternativa,principal})
 print("OK ruta alternativa")
 
 empezar()

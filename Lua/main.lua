@@ -5363,11 +5363,13 @@ do
         {tag = 303, desde = 314, nombre = "CP3"},
         {tag = 300, desde = 305, nombre = "META"}
     }
+    local VUELTAS = 3
 
     local function nuevo()
         return {
             fase = "inactiva",
             paso = 1,
+            vuelta = 1,
             anterior = nil,
             numero = 3,
             ultimoNumero = nil,
@@ -5527,12 +5529,33 @@ do
                 carrera.fase = "carrera"
                 CONS_Printf(p, "Salida validada. Busca CP1.")
 
+            elseif carrera.paso > #pasos
+            and carrera.vuelta < VUELTAS then
+
+                -- La meta cierra una vuelta y abre la siguiente:
+                -- volvemos al paso 2, que espera CP1.
+                carrera.vuelta = carrera.vuelta + 1
+                carrera.paso = 2
+
+                if carrera.vuelta == VUELTAS then
+                    carrera.aviso = "ULTIMA VUELTA!"
+                else
+                    carrera.aviso = "VUELTA "
+                        .. tostring(carrera.vuelta) .. "!"
+                end
+
+                carrera.avisoHasta = leveltime + 2 * TICRATE
+
+                CONS_Printf(p, "Empieza la vuelta "
+                    .. tostring(carrera.vuelta)
+                    .. "/" .. tostring(VUELTAS) .. ".")
+
             elseif carrera.paso > #pasos then
 
                 carrera.fase = "validada"
 
-                CONS_Printf(p,
-                    "Recorrido validado: CP1, CP2, CP3 y META.")
+                CONS_Printf(p, "Carrera completada: "
+                    .. tostring(VUELTAS) .. " vueltas.")
 
             else
 
@@ -5582,12 +5605,19 @@ do
 
         v.drawString(
             312, 8,
+            "VUELTA " .. tostring(carrera.vuelta)
+                .. "/" .. tostring(VUELTAS),
+            flags|V_YELLOWMAP, "thin-right"
+        )
+
+        v.drawString(
+            312, 18,
             "CHECKPOINTS " .. tostring(cps()) .. "/3",
             flags, "thin-right"
         )
 
         v.drawString(
-            312, 20,
+            312, 28,
             "SIGUIENTE: " .. siguiente(),
             flags, "small-right"
         )
@@ -5602,12 +5632,12 @@ do
         elseif carrera.fase == "validada" then
 
             v.drawString(
-                160, 72, "RECORRIDO VALIDADO!",
+                160, 72, "CARRERA COMPLETADA!",
                 V_YELLOWMAP, "center"
             )
 
             v.drawString(
-                160, 90, "CP1 - CP2 - CP3 - META",
+                160, 90, tostring(VUELTAS) .. " VUELTAS",
                 0, "thin-center"
             )
 
@@ -5636,6 +5666,8 @@ do
             .. " | CP: " .. tostring(cps()) .. "/3"
             .. " | SIGUIENTE: " .. siguiente()
             .. " | SECTOR: " .. tostring(sector(p))
+            .. " | VUELTA: " .. tostring(carrera.vuelta)
+            .. "/" .. tostring(VUELTAS)
         )
 
     end)
