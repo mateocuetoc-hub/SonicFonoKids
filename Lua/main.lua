@@ -5370,6 +5370,10 @@ do
             fase = "inactiva",
             paso = 1,
             vuelta = 1,
+            inicio = nil,        -- leveltime al cruzar la salida
+            inicioVuelta = nil,  -- leveltime al empezar esta vuelta
+            fin = nil,           -- leveltime al terminar la carrera
+            mejorVuelta = nil,   -- en tics
             anterior = nil,
             numero = 3,
             ultimoNumero = nil,
@@ -5418,8 +5422,44 @@ do
         return pasos[carrera.paso].nombre
     end
 
+    -- SRB2 cuenta 35 tics por segundo.
+    local function formatoTiempo(tics)
+        return string.format("%d:%02d.%02d",
+            G_TicsToMinutes(tics, true),
+            G_TicsToSeconds(tics),
+            G_TicsToCentiseconds(tics))
+    end
+
+    local function tiempoTotal()
+        if carrera.inicio == nil then return 0 end
+
+        return (carrera.fin or leveltime) - carrera.inicio
+    end
+
+    -- Mide la vuelta que termina y deja andando la siguiente.
+    local function cerrarVuelta()
+        local tics = leveltime - carrera.inicioVuelta
+
+        carrera.inicioVuelta = leveltime
+
+        if carrera.mejorVuelta == nil
+        or tics < carrera.mejorVuelta then
+            carrera.mejorVuelta = tics
+        end
+
+        return tics
+    end
+
     addHook("MapLoad", function()
         carrera = nuevo()
+
+        -- El reloj del motor incluye la cuenta regresiva: lo ocultamos
+        -- en MAPA2 y lo devolvemos en los demas mapas.
+        if gamemap == MAPA then
+            hud.disable("time")
+        else
+            hud.enable("time")
+        end
     end)
 
     addHook("PlayerSpawn", function(p)
@@ -5527,10 +5567,14 @@ do
             if carrera.paso == 2 then
 
                 carrera.fase = "carrera"
+                carrera.inicio = leveltime
+                carrera.inicioVuelta = leveltime
                 CONS_Printf(p, "Salida validada. Busca CP1.")
 
             elseif carrera.paso > #pasos
             and carrera.vuelta < VUELTAS then
+
+                local tics = cerrarVuelta()
 
                 -- La meta cierra una vuelta y abre la siguiente:
                 -- volvemos al paso 2, que espera CP1.
@@ -5546,16 +5590,22 @@ do
 
                 carrera.avisoHasta = leveltime + 2 * TICRATE
 
-                CONS_Printf(p, "Empieza la vuelta "
+                CONS_Printf(p, "Vuelta en "
+                    .. formatoTiempo(tics)
+                    .. ". Empieza la vuelta "
                     .. tostring(carrera.vuelta)
                     .. "/" .. tostring(VUELTAS) .. ".")
 
             elseif carrera.paso > #pasos then
 
+                cerrarVuelta()
+                carrera.fin = leveltime
                 carrera.fase = "validada"
 
-                CONS_Printf(p, "Carrera completada: "
-                    .. tostring(VUELTAS) .. " vueltas.")
+                CONS_Printf(p, "Carrera completada en "
+                    .. formatoTiempo(tiempoTotal())
+                    .. ". Mejor vuelta: "
+                    .. formatoTiempo(carrera.mejorVuelta) .. ".")
 
             else
 
@@ -5622,6 +5672,20 @@ do
             flags, "small-right"
         )
 
+        v.drawString(
+            312, 36,
+            "TIEMPO " .. formatoTiempo(tiempoTotal()),
+            flags, "thin-right"
+        )
+
+        if carrera.mejorVuelta ~= nil then
+            v.drawString(
+                312, 46,
+                "MEJOR " .. formatoTiempo(carrera.mejorVuelta),
+                flags, "thin-right"
+            )
+        end
+
         if leveltime < carrera.yaHasta then
 
             v.drawString(
@@ -5637,7 +5701,14 @@ do
             )
 
             v.drawString(
-                160, 90, tostring(VUELTAS) .. " VUELTAS",
+                160, 90,
+                "TIEMPO TOTAL: " .. formatoTiempo(tiempoTotal()),
+                0, "thin-center"
+            )
+
+            v.drawString(
+                160, 102,
+                "MEJOR VUELTA: " .. formatoTiempo(carrera.mejorVuelta),
                 0, "thin-center"
             )
 

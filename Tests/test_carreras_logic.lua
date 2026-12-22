@@ -21,6 +21,17 @@ function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
 function S_StartSoundAtVolume() end
 function fonoObtenerSectorJugador(p) return p.tag end
 
+-- Mismos calculos que G_TicsTo* en SRB2 2.2.15.
+function G_TicsToMinutes(t) return t//(60*TICRATE) end
+function G_TicsToSeconds(t) return t//TICRATE%60 end
+function G_TicsToCentiseconds(t) return t%TICRATE*100//TICRATE end
+
+local relojMotor = true
+hud = {
+    disable=function(n) if n=="time" then relojMotor=false end end,
+    enable=function(n) if n=="time" then relojMotor=true end end
+}
+
 assert(load(src:sub(ini, fin-1), "MAPA2"))()
 
 local p = {
@@ -163,6 +174,40 @@ correr({alternativa,alternativa,alternativa})
 correr({principal,alternativa,principal})
 print("OK ruta alternativa")
 
+-- Cronometro: vueltas de 61, 5 y 8 segundos exactos.
+empezar()
+assert(not relojMotor)
+tick(200,305)
+assert(hudcontiene("TIEMPO 0:00.00"))
+cruzar(300)
+
+local function vueltaDe(segundos)
+    -- darVuelta usa un tic por cada sector; el resto es espera.
+    local ruta = 5 + #principal + #comun
+    leveltime = leveltime + segundos*TICRATE - ruta
+    darVuelta(principal)
+end
+
+vueltaDe(61)
+assert(hudcontiene("TIEMPO 1:01.00"))
+assert(hudcontiene("MEJOR 1:01.00"))
+
+vueltaDe(5)
+assert(hudcontiene("TIEMPO 1:06.00"))
+assert(hudcontiene("MEJOR 0:05.00"))
+
+vueltaDe(8)
+leveltime = leveltime + 500
+assert(hudcontiene("TIEMPO TOTAL: 1:14.00"))
+assert(hudcontiene("MEJOR VUELTA: 0:05.00"))
+
+hooks.PlayerSpawn(p)
+tick(leveltime,305)
+tick(leveltime+3*TICRATE,305)
+assert(hudcontiene("TIEMPO 0:00.00"))
+assert(not hudcontiene("MEJOR 0:05.00"))
+print("OK cronometro y mejor vuelta")
+
 empezar()
 
 cruzar(306)
@@ -202,5 +247,6 @@ assert(cmd().forwardmove == 50)
 dibujos = {}
 hooks.HUD(v,p)
 assert(#dibujos == 0)
+assert(relojMotor)
 
 print("OK reinicio y aislamiento")
