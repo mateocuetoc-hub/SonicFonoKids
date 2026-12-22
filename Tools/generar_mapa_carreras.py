@@ -54,6 +54,15 @@ TAGS = (
     (None, 326, 302, 311, None, 320, 319, 318, None, None),
 )
 
+# Colina de la salida. Cada numero es la altura del piso en el borde
+# este del tramo: {distancia desde el borde oeste de la celda: altura}.
+COLINA = {
+    306: {192: 12, 704: 108, 896: 120},   # sube
+    307: {192: 120, 704: 120, 896: 120},  # cima plana
+    309: {192: 108, 704: 12, 896: 0},     # baja
+}
+RAMPAS = (306, 309)
+
 
 def cortes(extra):
     return (0,192,416,480,704,896) if extra else (0,192,704,896)
@@ -117,6 +126,7 @@ def crear_sectores():
                             X[col]+a,Y[row]+c,
                             X[col]+b,Y[row]+d,
                             tag,248,
+                            floor=COLINA.get(tag,{}).get(b,0),
                             floor_flat=flat
                         )
                     )
@@ -275,6 +285,19 @@ def build_map():
                 (int(math.copysign(1,b[0]-a[0])) if b[0]!=a[0] else 0,
                  int(math.copysign(1,b[1]-a[1])) if b[1]!=a[1] else 0)]
             segs.append((start, end, angle, line_id, direction, 0))
+
+    # Rampas: en su borde oeste, cada tramo parte a la altura del vecino
+    # y llega a su propio piso en el borde este.
+    # 700 inclina el sector del frente de la linea; 710, el de atras.
+    for line in lines:
+        x = verts[line[0]][0]
+        if line[6] == 0xFFFF or verts[line[1]][0] != x:
+            continue
+        for special, side_id in ((700, line[5]), (710, line[6])):
+            room = ROOMS[sides[side_id][5]]
+            if room.tag in RAMPAS and room.x0 == x:
+                line[3] = special
+
     sectors = [(r.floor, r.ceiling, name8(r.floor_flat), name8(r.ceiling_flat),
                 r.light, 0, r.tag) for r in ROOMS]
     # Player 1: south straight, tag 305, 448 units before the meta sector.

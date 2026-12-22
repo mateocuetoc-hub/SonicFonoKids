@@ -5702,12 +5702,6 @@ do
 
         if gamemap ~= 102 then return end
 
-        local alturas = {}
-
-        for sector in sectors.iterate do
-            alturas[sector.tag] = sector.floorheight
-        end
-
         local total = 0
 
         for _,datos in ipairs(elementos) do
@@ -5716,7 +5710,8 @@ do
                 datos[1],datos[2],datos[3],datos[4]
 
             local info = tipos[tipo]
-            local piso = alturas[tag]
+            -- ONFLOORZ apoya el objeto en el piso real, tambien en rampas.
+            local piso = ONFLOORZ
 
             if piso ~= nil then
 

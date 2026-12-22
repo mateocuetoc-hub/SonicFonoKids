@@ -94,6 +94,13 @@ def subdivisiones():
 
 SUBCELLS = subdivisiones()
 
+# Altura esperada en el borde este de cada tramo de la colina.
+PISOS = {
+    306: {192: 12, 704: 108, 896: 120},
+    307: {192: 120, 704: 120, 896: 120},
+    309: {192: 108, 704: 12, 896: 0},
+}
+
 def read_map():
     raw = MAP.read_bytes()
     magic, count, offset = struct.unpack_from("<4sII", raw)
@@ -149,9 +156,10 @@ class RacingMapTests(unittest.TestCase):
              b"FNCPMARK":3,b"FNMETA":1}
         )
         self.assertEqual(len(set(self.v)), len(self.v))
-        for sector in self.sectors:
-            floor, ceiling, flat, sky, light, special, tag = sector
-            self.assertEqual((floor, ceiling, special), (0, 320, 0))
+        for sec,box in zip(self.ss_sector,self.bounds):
+            floor, ceiling, flat, sky, light, special, tag = self.sectors[sec]
+            piso = PISOS.get(tag,{}).get(box[3]-EXPECTED[tag][2],0)
+            self.assertEqual((floor, ceiling, special), (piso, 320, 0))
             self.assertEqual(sky, b"F_SKY1\0\0")
             self.assertGreaterEqual(light, 224)
         # Rectangles exactly cover the ring and none overlap the central void.
@@ -171,7 +179,8 @@ class RacingMapTests(unittest.TestCase):
             self.assertLess(b,len(self.v))
             self.assertNotEqual(a,b)
             used_vertices.update((a,b))
-            self.assertEqual((special,tag),(0,0))
+            self.assertIn(special,(0,700,710))
+            self.assertEqual(tag,0)
             p,q = self.v[a],self.v[b]
             self.assertTrue((p[0]==q[0]) != (p[1]==q[1]))
             edge = tuple(sorted((p,q)))
@@ -423,6 +432,62 @@ class RacingMapTests(unittest.TestCase):
         self.assertEqual(
             banners,{300:2,301:2,302:2,303:2}
         )
+
+    def test_colina_sin_escalones(self):
+        limites = dict(zip(self.ss_sector,self.bounds))
+        planos = {}
+
+        for a,b,flags,special,tag,front,back in self.lines:
+            if special == 0:
+                continue
+
+            frente,atras = self.sides[front][-1],self.sides[back][-1]
+            sector,vecino = (
+                (frente,atras) if special==700 else (atras,frente)
+            )
+            top,bottom,left,right = limites[sector]
+
+            self.assertNotIn(sector,planos)
+            self.assertEqual((self.v[a][0],self.v[b][0]),(left,left))
+
+            planos[sector] = (
+                left,right,
+                self.sectors[vecino][0],self.sectors[sector][0]
+            )
+
+        self.assertEqual(
+            Counter(self.sectors[s][-1] for s in planos),{306:9,309:9}
+        )
+
+        def altura(sector,x):
+            if sector not in planos:
+                return self.sectors[sector][0]
+            x0,x1,z0,z1 = planos[sector]
+            return z0+(z1-z0)*(x-x0)/(x1-x0)
+
+        # Bajo 1/4, SRB2 no hace resbalar a quien camina o corre.
+        for x0,x1,z0,z1 in planos.values():
+            self.assertLess(abs(z1-z0)/(x1-x0),1/4)
+
+        # Los dos lados de cada linea deben tener la misma altura.
+        for a,b,flags,special,tag,front,back in self.lines:
+            if back == 0xffff:
+                continue
+            for x,y in (self.v[a],self.v[b]):
+                self.assertEqual(
+                    altura(self.sides[front][-1],x),
+                    altura(self.sides[back][-1],x)
+                )
+
+        for x,z in ((-1344,0),(-448,60),(448,120),(1344,60),(2240,0)):
+            self.assertEqual(altura(self.sector_at(x,-3584),x),z)
+
+        # La decoracion debe apoyarse en el piso real de cada punto.
+        lua = (ROOT/"Lua/main.lua").read_text().split(
+            "-- === MAPA2: DECORACION DEL PARQUE ===",1
+        )[1]
+        self.assertIn("local piso = ONFLOORZ",lua)
+        self.assertNotIn("alturas[",lua)
 
     def test_generated_art(self):
         result = subprocess.run(
