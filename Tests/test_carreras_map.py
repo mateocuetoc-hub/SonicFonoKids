@@ -94,12 +94,13 @@ def subdivisiones():
 
 SUBCELLS = subdivisiones()
 
-# Altura esperada en el borde este de cada tramo de la colina.
-PISOS = {
-    306: {192: 12, 704: 108, 896: 120},
-    307: {192: 120, 704: 120, 896: 120},
-    309: {192: 108, 704: 12, 896: 0},
-}
+# Altura esperada al final de cada tramo: X hacia el este, Y al norte.
+SUBE = {192: 12, 704: 108, 896: 120}
+ALTO = {192: 120, 704: 120, 896: 120}
+BAJA = {192: 108, 704: 12, 896: 0}
+PISOS_X = {306: SUBE, 307: ALTO, 309: BAJA,
+           334: SUBE, 335: ALTO, 339: ALTO, 340: SUBE}
+PISOS_Y = {336: BAJA, 338: SUBE}
 
 def read_map():
     raw = MAP.read_bytes()
@@ -158,7 +159,10 @@ class RacingMapTests(unittest.TestCase):
         self.assertEqual(len(set(self.v)), len(self.v))
         for sec,box in zip(self.ss_sector,self.bounds):
             floor, ceiling, flat, sky, light, special, tag = self.sectors[sec]
-            piso = PISOS.get(tag,{}).get(box[3]-EXPECTED[tag][2],0)
+            if tag in PISOS_Y:
+                piso = PISOS_Y[tag][box[0]-EXPECTED[tag][1]]
+            else:
+                piso = PISOS_X.get(tag,{}).get(box[3]-EXPECTED[tag][2],0)
             self.assertEqual((floor, ceiling, special), (piso, 320, 0))
             self.assertEqual(sky, b"F_SKY1\0\0")
             self.assertGreaterEqual(light, 224)
@@ -433,7 +437,7 @@ class RacingMapTests(unittest.TestCase):
             banners,{300:2,301:2,302:2,303:2}
         )
 
-    def test_colina_sin_escalones(self):
+    def test_relieve_sin_escalones(self):
         limites = dict(zip(self.ss_sector,self.bounds))
         planos = {}
 
@@ -446,41 +450,55 @@ class RacingMapTests(unittest.TestCase):
                 (frente,atras) if special==700 else (atras,frente)
             )
             top,bottom,left,right = limites[sector]
+            eje = 1 if self.sectors[sector][-1] in PISOS_Y else 0
+            inicio,fin = (bottom,top) if eje else (left,right)
 
             self.assertNotIn(sector,planos)
-            self.assertEqual((self.v[a][0],self.v[b][0]),(left,left))
+            self.assertEqual(
+                (self.v[a][eje],self.v[b][eje]),(inicio,inicio)
+            )
 
             planos[sector] = (
-                left,right,
+                eje,inicio,fin,
                 self.sectors[vecino][0],self.sectors[sector][0]
             )
 
         self.assertEqual(
-            Counter(self.sectors[s][-1] for s in planos),{306:9,309:9}
+            Counter(self.sectors[s][-1] for s in planos),
+            {306:9,309:9,334:9,336:9,338:9,340:9}
         )
 
-        def altura(sector,x):
+        def altura(sector,punto):
             if sector not in planos:
                 return self.sectors[sector][0]
-            x0,x1,z0,z1 = planos[sector]
-            return z0+(z1-z0)*(x-x0)/(x1-x0)
+            eje,p0,p1,z0,z1 = planos[sector]
+            return z0+(z1-z0)*(punto[eje]-p0)/(p1-p0)
 
         # Bajo 1/4, SRB2 no hace resbalar a quien camina o corre.
-        for x0,x1,z0,z1 in planos.values():
-            self.assertLess(abs(z1-z0)/(x1-x0),1/4)
+        for eje,p0,p1,z0,z1 in planos.values():
+            self.assertLess(abs(z1-z0)/(p1-p0),1/4)
 
         # Los dos lados de cada linea deben tener la misma altura.
         for a,b,flags,special,tag,front,back in self.lines:
             if back == 0xffff:
                 continue
-            for x,y in (self.v[a],self.v[b]):
+            for punto in (self.v[a],self.v[b]):
                 self.assertEqual(
-                    altura(self.sides[front][-1],x),
-                    altura(self.sides[back][-1],x)
+                    altura(self.sides[front][-1],punto),
+                    altura(self.sides[back][-1],punto)
                 )
 
-        for x,z in ((-1344,0),(-448,60),(448,120),(1344,60),(2240,0)):
-            self.assertEqual(altura(self.sector_at(x,-3584),x),z)
+        # Altura en el centro de cada celda con relieve y sus vecinas.
+        centros = {
+            300:0,306:60,307:120,309:60,310:0,
+            312:0,334:60,335:120,336:60,337:0,
+            338:60,339:120,340:60,308:0,
+            301:0,302:0,303:0
+        }
+        for tag,z in centros.items():
+            top,bottom,left,right = EXPECTED[tag]
+            punto = ((left+right)//2,(top+bottom)//2)
+            self.assertEqual(altura(self.sector_at(*punto),punto),z)
 
         # La decoracion debe apoyarse en el piso real de cada punto.
         lua = (ROOT/"Lua/main.lua").read_text().split(

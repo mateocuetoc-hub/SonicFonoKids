@@ -54,14 +54,24 @@ TAGS = (
     (None, 326, 302, 311, None, 320, 319, 318, None, None),
 )
 
-# Colina de la salida. Cada numero es la altura del piso en el borde
-# este del tramo: {distancia desde el borde oeste de la celda: altura}.
-COLINA = {
-    306: {192: 12, 704: 108, 896: 120},   # sube
-    307: {192: 120, 704: 120, 896: 120},  # cima plana
-    309: {192: 108, 704: 12, 896: 0},     # baja
+# Perfiles de altura: {distancia recorrida en la celda: altura del piso}.
+SUBE = {192: 12, 704: 108, 896: 120}
+ALTO = {192: 120, 704: 120, 896: 120}
+BAJA = {192: 108, 704: 12, 896: 0}
+
+# RELIEVE_X se mide de oeste a este; RELIEVE_Y, de sur a norte.
+RELIEVE_X = {
+    306: SUBE, 307: ALTO, 309: BAJA,             # colina de la salida
+    334: SUBE, 335: ALTO, 339: ALTO, 340: SUBE,  # ruta alternativa
 }
-RAMPAS = (306, 309)
+RELIEVE_Y = {336: BAJA, 338: SUBE}               # valle en 337
+RAMPAS_X = (306, 309, 334, 340)
+RAMPAS_Y = (336, 338)
+
+def altura_piso(tag, este, norte):
+    if tag in RELIEVE_Y:
+        return RELIEVE_Y[tag][norte]
+    return RELIEVE_X.get(tag, {}).get(este, 0)
 
 
 def cortes(extra):
@@ -126,7 +136,7 @@ def crear_sectores():
                             X[col]+a,Y[row]+c,
                             X[col]+b,Y[row]+d,
                             tag,248,
-                            floor=COLINA.get(tag,{}).get(b,0),
+                            floor=altura_piso(tag,b,d),
                             floor_flat=flat
                         )
                     )
@@ -286,16 +296,19 @@ def build_map():
                  int(math.copysign(1,b[1]-a[1])) if b[1]!=a[1] else 0)]
             segs.append((start, end, angle, line_id, direction, 0))
 
-    # Rampas: en su borde oeste, cada tramo parte a la altura del vecino
-    # y llega a su propio piso en el borde este.
+    # Rampas: cada tramo parte a la altura del vecino en su borde oeste
+    # (o sur) y llega a su propio piso en el borde este (o norte).
     # 700 inclina el sector del frente de la linea; 710, el de atras.
     for line in lines:
-        x = verts[line[0]][0]
-        if line[6] == 0xFFFF or verts[line[1]][0] != x:
+        if line[6] == 0xFFFF:
             continue
+        (x, y), (x2, y2) = verts[line[0]], verts[line[1]]
         for special, side_id in ((700, line[5]), (710, line[6])):
             room = ROOMS[sides[side_id][5]]
-            if room.tag in RAMPAS and room.x0 == x:
+            if (
+                (x == x2 == room.x0 and room.tag in RAMPAS_X)
+                or (y == y2 == room.y0 and room.tag in RAMPAS_Y)
+            ):
                 line[3] = special
 
     sectors = [(r.floor, r.ceiling, name8(r.floor_flat), name8(r.ceiling_flat),
