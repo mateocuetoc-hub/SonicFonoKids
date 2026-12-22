@@ -3417,8 +3417,9 @@ addHook("HUD", function(v, player)
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
     v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 114, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 144, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
+    v.drawString(160, 110, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 130, "3: CIRCUITO DE CARRERAS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 156, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
 
@@ -4349,6 +4350,12 @@ addHook("KeyDown", function(evento)
     or nombreTecla == "NUMPAD2" then
 
         detectives.menuSilabas = true
+        return true
+    end
+
+    if fonoTeclasProduccion[nombreTecla] == "3" then
+        fonoBienvenidaIniciada = true
+        COM_BufInsertText(consoleplayer, "map MAPA2")
         return true
     end
 

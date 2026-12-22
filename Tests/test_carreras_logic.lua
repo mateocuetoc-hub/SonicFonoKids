@@ -347,3 +347,46 @@ hooks.ThinkFrame()
 hooks.ThinkFrame()
 assert(#creados == 61)
 print("OK anillos")
+
+-- Menu principal: cada tecla abre su modalidad.
+local iniM = assert(src:find(
+    'addHook%("KeyDown", function%(evento%)\n'
+    .. '    if evento == nil or evento%.repeated == true\n'
+    .. '    or menuactive == true or not fonoBienvenidaVisible%(%)', 1))
+local finM = assert(src:find('COM_AddCommand("fonotiempo"', iniM, true))
+
+detectives = {menuSilabas=false, ordenRecorrido={"MA","PA","BA","ME"}}
+fonoTeclasProduccion = {
+    ["1"]="1", ["2"]="2", ["3"]="3", ["4"]="4", ["5"]="5",
+    KEYPAD3="3", NUMPAD3="3"
+}
+consoleplayer = p
+fonoBienvenidaIniciada = false
+function fonoBienvenidaVisible() return not fonoBienvenidaIniciada end
+
+hooks = {}
+assert(load(src:sub(iniM, finM-1), "MENU"))()
+
+local function elegir(teclas)
+    fonoBienvenidaIniciada = false
+    detectives.menuSilabas = false
+    ordenes = {}
+    for _,tecla in ipairs(teclas) do pulsar(tecla) end
+    return ordenes[1], #ordenes
+end
+
+local AVENTURA = "fonoaventura Demo_001 no_registrada"
+assert(elegir({"1"}) == AVENTURA)
+assert(elegir({"ENTER"}) == AVENTURA)
+
+for _,tecla in ipairs({"3","KEYPAD3","NUMPAD3"}) do
+    local orden,total = elegir({tecla,tecla})
+    assert(orden == "map MAPA2" and total == 1)
+end
+
+-- Dentro de Detectives, el 3 sigue siendo BA.
+assert(elegir({"2","3"}) == "map MAPA1")
+assert(detectives.silabaElegida == "BA")
+assert(select(2, elegir({"2"})) == 0 and detectives.menuSilabas)
+assert(select(2, elegir({"4"})) == 0)
+print("OK menu principal")
