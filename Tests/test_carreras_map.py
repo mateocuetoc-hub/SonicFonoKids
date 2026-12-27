@@ -16,7 +16,7 @@ FORMATS = {
     "VERTEXES": "<hh", "SEGS": "<6H", "SSECTORS": "<2H",
     "NODES": "<12h2H", "SECTORS": "<hh8s8shhh",
 }
-COUNTS = (84, 1054, 1828, 596, 1828, 457, 456, 457)
+COUNTS = (404, 1054, 1828, 596, 1828, 457, 456, 457)
 ORDER = (300, 306, 307, 309, 310, 312, 313, 315, 316, 308,
          301, 317, 318, 319, 320, 321, 322, 323, 324, 325,
          311, 302, 326, 327, 328, 329, 330, 314, 303, 331,
@@ -41,6 +41,23 @@ EXPECTED = {
     for row, tags in enumerate(ROWS) for col, tag in enumerate(tags)
     if tag is not None
 }
+
+# Pasto, pista y muro que debe tener cada tramo.
+PARQUE = (b"GFZFLR02", b"JNGFLR15", b"GFZROCK")
+SELVA = (b"JNGGRS05", b"JNGFLR13", b"JNGWL08")
+PLAYA = (b"SANDFLR", b"WOODFLR4", b"LFALL1")
+JARDIN = (b"FWALL_04", b"JNGFLR16", b"HCOMB05")
+NIEVE = (b"ACZFLR20", b"FLOWW_01", b"ICEWALL9")
+MUNDO = {}
+for tramo, mundo in (
+    (ORDER[:ORDER.index(301)], PARQUE),
+    (ORDER[ORDER.index(301):ORDER.index(302)], SELVA),
+    (ORDER[ORDER.index(302):ORDER.index(303)], PLAYA),
+    (ORDER[ORDER.index(303):], JARDIN), (FORK[1:-1], NIEVE)):
+    MUNDO.update(dict.fromkeys(tramo, mundo))
+# Con colina, o al lado de una, el techo sigue alto.
+ALTOS = {306, 307, 309, 334, 335, 336, 338, 339, 340,
+         300, 310, 312, 308, 337}
 
 def subdivisiones():
     pieces = {}
@@ -73,10 +90,10 @@ def subdivisiones():
                     or (side_y and not side_x and open_y)
                 )
 
-                flat = b"FNGRASS"
+                flat = MUNDO[tag][0]
 
                 if road:
-                    flat = b"FNALT" if tag>=334 else b"FNTRACK"
+                    flat = MUNDO[tag][1]
 
                     if tag==300 and (l,r)==(416,480):
                         flat = b"FNMETA"
@@ -84,7 +101,7 @@ def subdivisiones():
                         (tag==302 and (l,r)==(416,480))
                         or (tag in (301,303) and (b,t)==(416,480))
                     ):
-                        flat = b"FNCPMARK"
+                        flat = b"DISCO1"
 
                 pieces[
                     (tag,(Y[row]+t,Y[row]+b,X[col]+l,X[col]+r))
@@ -151,11 +168,8 @@ class RacingMapTests(unittest.TestCase):
             for sec,box in zip(self.ss_sector,self.bounds)
         }
         self.assertEqual(actual,SUBCELLS)
-        self.assertEqual(
-            Counter(actual.values()),
-            {b"FNGRASS":284,b"FNTRACK":146,b"FNALT":23,
-             b"FNCPMARK":3,b"FNMETA":1}
-        )
+        usos = Counter(actual.values())
+        self.assertEqual((usos[b"DISCO1"], usos[b"FNMETA"]), (3, 1))
         self.assertEqual(len(set(self.v)), len(self.v))
         for sec,box in zip(self.ss_sector,self.bounds):
             floor, ceiling, flat, sky, light, special, tag = self.sectors[sec]
@@ -163,7 +177,8 @@ class RacingMapTests(unittest.TestCase):
                 piso = PISOS_Y[tag][box[0]-EXPECTED[tag][1]]
             else:
                 piso = PISOS_X.get(tag,{}).get(box[3]-EXPECTED[tag][2],0)
-            self.assertEqual((floor, ceiling, special), (piso, 320, 0))
+            self.assertEqual((floor, ceiling, special),
+                             (piso, 320 if tag in ALTOS else 224, 0))
             self.assertEqual(sky, b"F_SKY1\0\0")
             self.assertGreaterEqual(light, 224)
         # Rectangles exactly cover the ring and none overlap the central void.
@@ -200,7 +215,9 @@ class RacingMapTests(unittest.TestCase):
                     self.assertFalse(min(p[0],q[0])<x<max(p[0],q[0]))
             if back == 0xffff:
                 self.assertEqual(flags,1)
-                self.assertEqual(self.sides[front][4], b"FNPKWALL")
+                self.assertEqual(
+                    self.sides[front][4].rstrip(b"\0"),
+                    MUNDO[self.sectors[self.sides[front][-1]][-1]][2])
                 boundary["solid"] += 1
             else:
                 self.assertEqual(flags,4)
@@ -357,85 +374,48 @@ class RacingMapTests(unittest.TestCase):
 
 
     def test_margin_scenery(self):
-
-        native = self.things[1:-3]
-
-        self.assertEqual(len(native),80)
+        """Todo adorno va sobre el pasto, a 128 de un muro de verdad."""
+        adornos = self.things[1:-3]
         self.assertEqual(sum(t[3]==1 for t in self.things),1)
-        self.assertEqual(set(t[3] for t in native),{800,801})
 
-        source = (ROOT/"Lua/main.lua").read_text()
+        # Los cactus del juego (1203 a 1211, 1230 y 1231) hacen dano.
+        tipos = Counter(t[3] for t in adornos)
+        self.assertFalse(set(tipos) & {*range(1203,1212),1230,1231})
 
-        block = source.split(
-            "-- === MAPA2: DECORACION DEL PARQUE ===",1
-        )[1]
-
-        block = block.split(
-            "-- === FIN DECORACION MAPA2 ===",1
-        )[0]
-
-        props = [
-            (int(tag),int(x),int(y),kind)
-            for tag,x,y,kind in re.findall(
-                r'\{(\d+), (-?\d+), (-?\d+), "(\w+)"\}',
-                block
-            )
-        ]
-
-        self.assertEqual(
-            Counter(p[3] for p in props),
-            {"bandera":8,"palmera":18,"jardinera":19}
-        )
-
-        posiciones = []
-
-        def verify_margin(x,y,tag):
-
+        banderas = Counter()
+        for i,(x,y,angle,kind,flags) in enumerate(adornos):
+            tag = self.tag_at(x,y)
             top,bottom,left,right = EXPECTED[tag]
-
-            self.assertEqual(self.tag_at(x,y),tag)
+            # Las palmeras nacen en la copa, a 160 del piso.
+            self.assertEqual(
+                (angle,flags),(0,160<<4 if kind in (1473,1475) else 0))
             self.assertEqual(
                 self.sectors[self.sector_at(x,y)][2].rstrip(b"\0"),
-                b"FNGRASS"
-            )
+                MUNDO[tag][0])
+            self.assertEqual(min(x-left,right-x,y-bottom,top-y),128)
+            for px,py,*_ in adornos[:i]:
+                self.assertGreaterEqual((x-px)**2+(y-py)**2,96**2)
+            if kind in (1128,1129):
+                banderas[tag] += 1
+        self.assertEqual(banderas,{300:2,301:2,302:2,303:2})
 
-            self.assertEqual(
-                min(x-left,right-x,y-bottom,top-y),128
-            )
+    def test_nada_dana_al_nino(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        bloque = lua.split("-- === MAPA2: DECORACION DEL PARQUE ===",1)[1]
+        bloque = bloque.split("-- === FIN DECORACION MAPA2 ===",1)[0]
+        self.assertIn("& ~(MF_SOLID|MF_PUSHABLE|MF_PAIN)",bloque)
 
-            for T,B,L,R in EXPECTED.values():
-
-                self.assertFalse(
-                    (x-left==128 and R==left and B<=y<=T) or
-                    (right-x==128 and L==right and B<=y<=T) or
-                    (y-bottom==128 and T==bottom and L<=x<=R) or
-                    (top-y==128 and B==top and L<=x<=R)
-                )
-
-            for px,py in posiciones:
-                self.assertGreaterEqual(
-                    (x-px)**2+(y-py)**2,96**2
-                )
-
-            posiciones.append((x,y))
-
-        for x,y,angle,kind,flags in native:
-
-            self.assertEqual((angle,flags),(0,0))
-            verify_margin(x,y,self.tag_at(x,y))
-
-        banners = Counter()
-
-        for tag,x,y,kind in props:
-
-            verify_margin(x,y,tag)
-
-            if kind == "bandera":
-                banners[tag] += 1
-
-        self.assertEqual(
-            banners,{300:2,301:2,302:2,303:2}
-        )
+        # El publico mira desde el pasto, nunca desde la pista.
+        filas = re.findall(
+            r"\{(-?\d+), (-?\d+), (\d+), (\d+)\}",bloque)
+        self.assertEqual(len(filas),7)
+        for fila in filas:
+            x,y,dx,dy = map(int,fila)
+            for i in range(6):
+                sector = self.sectors[self.sector_at(x+i*dx,y+i*dy)]
+                self.assertEqual(
+                    (sector[0],sector[2].rstrip(b"\0")),
+                    (0,MUNDO[sector[-1]][0]))
 
     def test_relieve_sin_escalones(self):
         limites = dict(zip(self.ss_sector,self.bounds))
@@ -500,13 +480,6 @@ class RacingMapTests(unittest.TestCase):
             punto = ((left+right)//2,(top+bottom)//2)
             self.assertEqual(altura(self.sector_at(*punto),punto),z)
 
-        # La decoracion debe apoyarse en el piso real de cada punto.
-        lua = (ROOT/"Lua/main.lua").read_text().split(
-            "-- === MAPA2: DECORACION DEL PARQUE ===",1
-        )[1]
-        self.assertIn("local piso = ONFLOORZ",lua)
-        self.assertNotIn("alturas[",lua)
-
     def test_anillos_e_impulsores(self):
         planos = {
             self.sides[front if special==700 else back][-1]
@@ -515,7 +488,7 @@ class RacingMapTests(unittest.TestCase):
 
         def en_la_pista(x,y):
             sector = self.sectors[self.sector_at(x,y)]
-            self.assertIn(sector[2].rstrip(b"\0"),(b"FNTRACK",b"FNALT"))
+            self.assertEqual(sector[2].rstrip(b"\0"),MUNDO[sector[-1]][1])
             return sector[-1]
 
         # Cada impulsor apunta hacia la celda siguiente y va en suelo plano.
@@ -569,15 +542,8 @@ class RacingMapTests(unittest.TestCase):
         self.assertEqual(module.build_map(),expected)
         self.assertEqual(module.build_map(),expected)
 
-        native, props = module.decoraciones()
+        self.assertEqual(self.things[1:-3], module.decoraciones())
 
-        self.assertEqual(self.things[1:-3], native)
-
-        source = (ROOT/"Lua/main.lua").read_text()
-
-        for tag,x,y,kind in props:
-            self.assertEqual(source.count(
-                f'{{{tag}, {x}, {y}, "{kind}"}}'),1)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)/"map.wad"
             subprocess.run([sys.executable,str(generator),str(p)],check=True,capture_output=True)

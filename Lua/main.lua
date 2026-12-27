@@ -5950,114 +5950,62 @@ end
 -- === FIN MAPA2: ENTREGA 2 ===
 
 -- === MAPA2: DECORACION DEL PARQUE ===
+-- Las plantas y banderas van en el mapa: estan en MUNDOS, dentro de
+-- Tools/generar_mapa_carreras.py. Aqui se vuelven inofensivas y se suma
+-- el publico: animales que saltan de alegria al borde de la pista.
 do
-    local elementos = {
-        {304, -3456, -3584, "palmera"},
-        {305, -2240, -3264, "jardinera"},
-        {300, -1344, -3904, "bandera"},
-        {300, -1344, -3264, "bandera"},
-        {306, -448, -3904, "palmera"},
-        {307, 448, -3264, "jardinera"},
-        {309, 1344, -3264, "jardinera"},
-        {310, 2560, -3584, "palmera"},
-        {333, -2816, -2688, "jardinera"},
-        {312, 1920, -2688, "palmera"},
-        {334, 3136, -3008, "jardinera"},
-        {335, 4032, -3008, "palmera"},
-        {331, -4032, -2112, "jardinera"},
-        {332, -2816, -1792, "palmera"},
-        {313, 2560, -1792, "jardinera"},
-        {336, 3712, -1792, "jardinera"},
-        {303, -4352, -896, "bandera"},
-        {303, -3712, -896, "bandera"},
-        {315, 2560, -896, "jardinera"},
-        {337, 4352, -896, "palmera"},
-        {314, -4352, 0, "palmera"},
-        {316, 1920, 0, "palmera"},
-        {338, 3712, 0, "jardinera"},
-        {330, -4352, 896, "palmera"},
-        {329, -3136, 576, "jardinera"},
-        {308, 1920, 896, "palmera"},
-        {340, 3136, 576, "jardinera"},
-        {339, 4032, 1216, "palmera"},
-        {328, -3456, 1792, "palmera"},
-        {324, -1664, 1792, "palmera"},
-        {323, -448, 2112, "jardinera"},
-        {322, 768, 1792, "palmera"},
-        {301, 1920, 1792, "bandera"},
-        {301, 2560, 1792, "bandera"},
-        {327, -2816, 2688, "jardinera"},
-        {325, -1024, 2688, "jardinera"},
-        {321, 768, 2688, "jardinera"},
-        {317, 2560, 2688, "jardinera"},
-        {326, -3456, 3584, "palmera"},
-        {302, -2240, 3264, "bandera"},
-        {302, -2240, 3904, "bandera"},
-        {311, -1344, 3904, "jardinera"},
-        {320, 128, 3584, "palmera"},
-        {319, 1344, 3904, "jardinera"},
-        {318, 2560, 3584, "palmera"},
-    }
+    local ANIMALES = {SPR_FL02, SPR_FL03, SPR_FL05, SPR_FL11, SPR_FL15,
+        SPR_FL06, SPR_FL13}
 
-    local tipos = {
-        palmera = {MT_FONO_PALMERA, 72, 192},
-        jardinera = {MT_FONO_JARDINERA, 48, 48},
-        bandera = {MT_FONO_ESTANTARTE, 48, 128}
+    -- Fila de seis animales: x, y del primero y paso entre ellos.
+    local tribunas = {
+        {-2500, -3890, 104, 0}, {-2500, -3278, 104, 0},   -- la salida
+        {-1604, -3890, 104, 0}, {-1604, -3278, 104, 0},   -- la meta
+        {1934, 1532, 0, 104},                             -- CP1
+        {-2500, 3890, 104, 0},                            -- CP2
+        {-4338, -1156, 0, 104}                            -- CP3
     }
+    local publico = {}
 
     addHook("MapLoad", function()
-
+        publico = {}
         if gamemap ~= 102 then return end
 
-        local total = 0
-
-        for _,datos in ipairs(elementos) do
-
-            local tag,x,y,tipo =
-                datos[1],datos[2],datos[3],datos[4]
-
-            local info = tipos[tipo]
-            -- ONFLOORZ apoya el objeto en el piso real, tambien en rampas.
-            local piso = ONFLOORZ
-
-            if piso ~= nil then
-
-                local objeto = P_SpawnMobj(
-                    x*FRACUNIT,
-                    y*FRACUNIT,
-                    piso,
-                    info[1]
-                )
-
-                if objeto ~= nil and objeto.valid then
-
-                    if objeto.subsector == nil
-                    or objeto.subsector.sector == nil
-                    or objeto.subsector.sector.tag ~= tag then
-
-                        P_RemoveMobj(objeto)
-
-                    else
-
-                        objeto.renderflags = RF_ABSOLUTEOFFSETS
-                        objeto.spritexoffset = info[2]*FRACUNIT
-                        objeto.spriteyoffset = info[3]*FRACUNIT
-
-                        objeto.scale = FRACUNIT
-                        objeto.tics = -1
-
-                        total = total + 1
-
-                    end
-
-                end
+        -- Ni arboles ni banderas frenan, empujan o danan al nino.
+        for objeto in mobjs.iterate() do
+            if objeto.player == nil then
+                objeto.flags = objeto.flags
+                    & ~(MF_SOLID|MF_PUSHABLE|MF_PAIN)
             end
         end
 
-        print("Parque FonoKids: " .. tostring(total)
-            .. "/" .. tostring(#elementos)
-            .. " decoraciones creadas.")
+        for i, fila in ipairs(tribunas) do
+            for j = 0, 5 do
+                local animal = P_SpawnMobj(
+                    (fila[1] + j*fila[3])*FRACUNIT,
+                    (fila[2] + j*fila[4])*FRACUNIT, 0, MT_FONO_ANIMAL)
 
+                animal.sprite = ANIMALES[(i*3 + j) % #ANIMALES + 1]
+                animal.scale = 2*FRACUNIT
+                table.insert(publico, animal)
+            end
+        end
+    end)
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= 102 then return end
+
+        for i, animal in ipairs(publico) do
+            -- Cada uno salta a su ritmo y mira hacia el nino.
+            local salto = abs(sin((leveltime*9 + i*50)*ANG1))
+
+            P_MoveOrigin(animal, animal.x, animal.y, 28*salto)
+            animal.frame = salto > FRACUNIT/3 and 2 or A
+            if consoleplayer ~= nil and consoleplayer.mo ~= nil then
+                animal.angle = R_PointToAngle2(animal.x, animal.y,
+                    consoleplayer.mo.x, consoleplayer.mo.y)
+            end
+        end
     end)
 end
 -- === FIN DECORACION MAPA2 ===
