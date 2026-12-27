@@ -84,6 +84,8 @@ def texturas():
         "Flats/FNAZUL.png": png(64, lambda x, y: camino(x, y, AZUL)),
         "Textures/FNARCOB.png": png_transparente(256, 256, lambda x, y: arco(
             x, y, (AZUL, CREMA, (66, 150, 62), CREMA), 22)),
+        "Textures/FNARCOR.png": png_transparente(256, 256, lambda x, y: arco(
+            x, y, (ROJO, DORADO, (66, 150, 62), CALIPSO, AZUL, BLANCO), 22)),
         "Sprites/FARBA0.png": png_transparente(128, 128, arbol),
     }
 

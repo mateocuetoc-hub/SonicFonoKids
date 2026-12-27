@@ -139,9 +139,10 @@ class IslaTests(unittest.TestCase):
             (160, -2720): (PILAR, 280), (-160, -2720): (PILAR, 280),
             (2560, 1000): (AGUA, 80), (4500, 0): (AGUA, MAR),
             (5000, 0): (BORDE, MAR), (-1500, -1800): (TIERRA, None),
-            (-2304, 1024): (530, 80), (-2688, 512): (532, 96),
-            (-2688, 832): (533, 96), (-2688, 1152): (534, 96),
-            (-2688, 1472): (535, 96), (-2592, 992): (PILAR, 336)}
+            (-2304, 832): (530, 80), (-2688, 192): (532, 96),
+            (-2688, 512): (533, 96), (-2688, 832): (534, 96),
+            (-2688, 1152): (535, 96), (-2688, 1472): (536, 96),
+            (-2592, 992): (PILAR, 336)}
         for (x, y), (tag, alto) in lugares.items():
             real = self.en(x+1, y+2)
             self.assertEqual(real[0], tag, (x, y))
@@ -154,7 +155,8 @@ class IslaTests(unittest.TestCase):
         # Los tramos de cada arco completan el dibujo de 256, sin repetir.
         arcos = [("FNARCO", "y", 1280), ("FNARCOC", "x", 0),
                  ("FNARCOF", "y", -1024)]
-        arcos += [("FNARCOB", "y", y) for y in (512, 832, 1152, 1472)]
+        arcos += [("FNARCOB", "y", y) for y in (192, 512, 1152, 1472)]
+        arcos += [("FNARCOR", "y", 832)]
         for dibujo, eje, centro in arcos:
             for lado in ("sidefront", "sideback"):
                 tramos = []
@@ -187,7 +189,7 @@ class IslaTests(unittest.TestCase):
         self.assertEqual(
             [self.en(int(x)+1, int(y)+1)[0] for x, y in regresos],
             [540, 550, 520])
-        for y in (512, 832, 1152, 1472):        # el Bosque
+        for y in (192, 512, 832, 1152, 1472):   # el Bosque
             self.assertEqual(self.en(-2303, y+1)[0], 530)
 
     def test_generadores(self):

@@ -31,10 +31,10 @@ COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
 # Lomas y mesetas: x, y, altura, radio plano, radio total.
 RELIEVE = [
     (0, 2560, 128, 512, 1280),          # aqui ira el Mirador
-    (-2560, 1024, 80, 768, 1280),       # Bosque de los Sonidos
-    (-1280, 1024, 120, 0, 512),         # loma del camino azul
     (-1280, -768, 104, 0, 768),
     (-2816, -1024, 48, 640, 1280),      # La Feria
+    (-2560, 832, 80, 960, 1408),        # Bosque de los Sonidos
+    (-1280, 832, 120, 0, 512),          # loma del camino azul
     (1280, -1280, 112, 0, 768),
     (0, -2560, 24, 640, 1408),          # El Circuito
     (384, -1408, 112, 0, 640),          # loma del camino dorado
@@ -49,8 +49,8 @@ CAMINOS = [
     ("FNDORAD", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
                            (0, -1984), (0, -2816)]),
     ("FNROJO", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
-    ("FNAZUL", BOSQUE, [(-256, 256), (-1024, 1024), (-2432, 1024)]),
-    ("FNAZUL", BOSQUE, [(-2368, 512), (-2368, 1472)]),  # frente a las puertas
+    ("FNAZUL", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
+    ("FNAZUL", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
 ]
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
@@ -64,10 +64,13 @@ PORTALES = [
     ((-3008, -1024), 522, "FNPODIO", "FNARCOF",
      ((-2880, -896), (-2880, -1152))),
 ]
-# Bosque: cuatro puertas en fila, que comparten pilares (MA, PA, BA, ME).
+# Bosque: cinco puertas en fila, que comparten pilares.
+# MA, PA, recorrido completo (al centro, con otro arco), BA y ME.
 PORTALES += [
-    ((-2688, y), tag, "FNPODIO", "FNARCOB", ((-2560, y+128), (-2560, y-128)))
-    for tag, y in ((532, 512), (533, 832), (534, 1152), (535, 1472))]
+    ((-2688, y), tag, "FNPODIO", "FNARCOR" if tag == 534 else "FNARCOB",
+     ((-2560, y+128), (-2560, y-128)))
+    for tag, y in ((532, 192), (533, 512), (534, 832), (535, 1152),
+                   (536, 1472))]
 TAGS_PORTAL = {portal[1] for portal in PORTALES}
 
 

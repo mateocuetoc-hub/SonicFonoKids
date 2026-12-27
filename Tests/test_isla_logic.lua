@@ -20,7 +20,7 @@ fonoFlujoSesion = {mapaEducativo = 100}
 MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
 MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
 fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
-detectives = {}
+detectives = {ordenRecorrido = {"MA", "PA", "BA", "ME"}}
 A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
 states, mobjinfo = {}, {}
 function freeslot() end
@@ -76,7 +76,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 55 and hud() == nil)
+assert(mo.x == 0 and creados == 59 and hud() == nil)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
@@ -118,14 +118,23 @@ cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
 cargar(104)
 
 -- Cada puerta del Bosque abre su silaba y se vuelve a la misma puerta.
-for i, silaba in ipairs({"MA", "PA", "BA", "ME"}) do
+-- La del centro (TODAS) parte el recorrido completo desde MA.
+for i, silaba in ipairs({"MA", "PA", "TODAS", "BA", "ME"}) do
     detectives.recorrido = {}
     tics(35, 531 + i)
-    assert(ultima() == "map MAPA1" and detectives.silabaElegida == silaba)
-    assert(detectives.recorrido == nil)
+    assert(ultima() == "map MAPA1")
+    if silaba == "TODAS" then
+        assert(detectives.silabaElegida == "MA")
+        assert(detectives.recorrido.indice == 1)
+        assert(#detectives.recorrido.reportes == 0)
+        detectives.silabaElegida = "ME"  -- asi queda en la ultima ronda
+    else
+        assert(detectives.silabaElegida == silaba)
+        assert(detectives.recorrido == nil)
+    end
     cargar(101) assert(fonoIsla.regreso() == "MAPA4")
     cargar(104)
-    assert(mo.x == -2304*FRACUNIT and mo.y == (192 + 320*i)*FRACUNIT)
+    assert(mo.x == -2304*FRACUNIT and mo.y == (320*i - 128)*FRACUNIT)
 end
 
 -- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
@@ -137,7 +146,7 @@ comandos.fonoisla(consoleplayer) assert(ultima() == "map MAPA4")
 cargar(104) assert(mo.x == 2304*FRACUNIT)
 detectives.silabaElegida = "PA"          -- entro a Detectives por el menu
 cargar(101) comandos.fonoisla(consoleplayer)
-cargar(104) assert(mo.y == 832*FRACUNIT)
+cargar(104) assert(mo.y == 512*FRACUNIT)
 cargar(1) comandos.fonoisla(consoleplayer)
 cargar(104) assert(mo.x == 0)
 comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
