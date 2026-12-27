@@ -5386,7 +5386,7 @@ addHook("HUD", function(v, player)
 
     v.drawString(
         160, 106,
-        "2 - VOLVER AL INICIO",
+        fonoIsla.viaje and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
         0,
         "thin-center"
     )
@@ -5487,7 +5487,7 @@ addHook("KeyDown", function(evento)
         COM_BufInsertText(player, "map MAPA1")
     else
         detectives.recorrido = nil
-        COM_BufInsertText(player, "map MAPA0")
+        COM_BufInsertText(player, "map " .. fonoIsla.regreso())
     end
 
     return true
@@ -6803,6 +6803,22 @@ do
         flags = MF_NOGRAVITY
     }
 
+    freeslot("SPR_FARB", "S_FONO_ARBOL", "MT_FONO_ARBOL")
+
+    states[S_FONO_ARBOL] = {
+        sprite = SPR_FARB,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_ARBOL
+    }
+
+    mobjinfo[MT_FONO_ARBOL] = {
+        spawnstate = S_FONO_ARBOL,
+        radius = 16*FRACUNIT,
+        height = 128*FRACUNIT,
+        flags = MF_NOGRAVITY
+    }
+
     local ESPERA = TICRATE               -- un segundo quieto en el portal
 
     -- tag: piso del portal en Tools/generar_mapa_isla.py.
@@ -6819,6 +6835,14 @@ do
             x = -2432, y = -1024, angulo = 0}
     }
 
+    -- Bosque de los Sonidos: una puerta por silaba, con su dibujo al fondo.
+    for i, dato in ipairs({{"MA", "mano"}, {"PA", "pato"},
+        {"BA", "ballena"}, {"ME", "mesa"}}) do
+        table.insert(portales, {tag = 531 + i, gamemap = 101, mapa = "MAPA1",
+            nombre = "SONIDO " .. dato[1], silaba = dato[1], dibujo = dato[2],
+            x = -2304, y = 192 + 320*i, angulo = 0})
+    end
+
     -- Tipo, x, y, desfase x, desfase y, escala.
     local adornos = {
         {MT_FONO_CAMPANA, 2944, 896, 48, 128, 2},
@@ -6827,9 +6851,9 @@ do
         {MT_FONO_JARDINERA, 2304, 1568, 48, 48, 1},
         {MT_FONO_ESTANTARTE, 128, 448, 48, 128, 1},
         {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
-        {MT_FONO_JARDINERA, -192, 416, 48, 48, 1},
+        {MT_FONO_JARDINERA, -96, 448, 48, 48, 1},
         {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
-        {MT_FONO_PALMERA, -416, 224, 72, 192, 1},
+        {MT_FONO_PALMERA, -704, 320, 72, 192, 1},
         {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
         {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
         {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
@@ -6858,7 +6882,20 @@ do
         {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
         {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
         {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
-        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1}
+        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1},
+        {MT_FONO_ARBOL, -3200, 1024, 64, 128, 6},
+        {MT_FONO_ARBOL, -2944, 384, 64, 128, 3},
+        {MT_FONO_ARBOL, -2944, 1664, 64, 128, 3},
+        {MT_FONO_ARBOL, -2368, 192, 64, 128, 2},
+        {MT_FONO_ARBOL, -2368, 1856, 64, 128, 2},
+        {MT_FONO_ARBOL, -2048, 512, 64, 128, 2},
+        {MT_FONO_ARBOL, -2048, 1536, 64, 128, 2},
+        {MT_FONO_ARBOL, -1856, 704, 64, 128, 3},
+        {MT_FONO_ARBOL, -1856, 1344, 64, 128, 3},
+        {MT_FONO_ARBOL, -1536, 1408, 64, 128, 2},
+        {MT_FONO_ARBOL, -1536, 640, 64, 128, 2},
+        {MT_FONO_ARBOL, -1216, 1344, 64, 128, 3},
+        {MT_FONO_ARBOL, -1088, 576, 64, 128, 2}
     }
 
     local isla = {espera = 0}
@@ -6866,6 +6903,18 @@ do
     local function portalDe(campo, valor)
         for _, portal in ipairs(portales) do
             if portal[campo] == valor then return portal end
+        end
+        return nil
+    end
+
+    -- En el Bosque hay cuatro puertas: vuelve a la de su silaba.
+    local function portalDeRegreso()
+        for _, portal in ipairs(portales) do
+            if portal.gamemap == fonoIsla.origen
+            and (portal.silaba == nil
+            or portal.silaba == detectives.silabaElegida) then
+                return portal
+            end
         end
         return nil
     end
@@ -6888,9 +6937,23 @@ do
 
         if gamemap ~= fonoIsla.mapa then return end
 
-        isla.llegada = portalDe("gamemap", fonoIsla.origen)
+        isla.llegada = portalDeRegreso()
         fonoIsla.viaje = false
         fonoIsla.origen = nil
+
+        -- Dibujo al fondo de cada puerta del Bosque: se ve por el arco.
+        for _, portal in ipairs(portales) do
+            if portal.dibujo ~= nil then
+                local dibujo = P_SpawnMobj(-2848*FRACUNIT, portal.y*FRACUNIT,
+                    104*FRACUNIT, MT_FONO_DIBUJO)
+
+                dibujo.state = fonoSpriteStates[portal.dibujo]
+                dibujo.renderflags = dibujo.renderflags|RF_ABSOLUTEOFFSETS
+                dibujo.spritexoffset = 48*FRACUNIT
+                dibujo.spriteyoffset = 96*FRACUNIT
+                dibujo.scale = 2*FRACUNIT
+            end
+        end
 
         for _, dato in ipairs(adornos) do
             local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
@@ -6957,6 +7020,11 @@ do
         fonoIsla.viaje = true
         fonoIsla.origen = portal.gamemap
         fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
+        if portal.silaba ~= nil then
+            detectives.recorrido = nil
+            detectives.silabaElegida = portal.silaba
+        end
+
         S_StartSoundAtVolume(nil, sfx_fnbell, 200, player)
         COM_BufInsertText(player, "map " .. portal.mapa)
     end)

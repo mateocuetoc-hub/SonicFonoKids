@@ -57,6 +57,18 @@ def carpa(x, y):
     return (*tono(color, -24 if y >= 72 else 0), 255)
 
 
+def arbol(x, y):
+    """Arbol de juguete de 128x128: tronco y tres copas redondas."""
+    for cx, cy, r in ((64, 36, 34), (38, 62, 32), (90, 62, 32)):
+        d = math.hypot(x-cx, y-cy)
+        if d < r:
+            luz = 26 if math.hypot(x-cx+9, y-cy+10) < r*0.55 else 0
+            return (*tono((66, 150, 62), -46 if d > r-3 else luz), 255)
+    if y > 70 and abs(x-63.5) < 9 + max(0, y-116)*0.6:
+        return (*tono((138, 90, 48), -40 if x > 68 else 0), 255)
+    return (0, 0, 0, 0)
+
+
 def texturas():
     return {
         "Flats/FNCALIP.png": png(64, lambda x, y: camino(x, y, CALIPSO)),
@@ -69,6 +81,10 @@ def texturas():
         "Textures/FNARCOF.png": png_transparente(256, 256, lambda x, y: arco(
             x, y, (ROJO, CREMA, DORADO, CREMA), 22)),
         "Sprites/FCRPA0.png": png_transparente(128, 128, carpa),
+        "Flats/FNAZUL.png": png(64, lambda x, y: camino(x, y, AZUL)),
+        "Textures/FNARCOB.png": png_transparente(256, 256, lambda x, y: arco(
+            x, y, (AZUL, CREMA, (66, 150, 62), CREMA), 22)),
+        "Sprites/FARBA0.png": png_transparente(128, 128, arbol),
     }
 
 

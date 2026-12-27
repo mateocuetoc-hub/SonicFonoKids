@@ -138,7 +138,10 @@ class IslaTests(unittest.TestCase):
             (-2432, -1024): (520, 48), (-3008, -1024): (522, 64),
             (160, -2720): (PILAR, 280), (-160, -2720): (PILAR, 280),
             (2560, 1000): (AGUA, 80), (4500, 0): (AGUA, MAR),
-            (5000, 0): (BORDE, MAR), (-2560, 500): (TIERRA, None)}
+            (5000, 0): (BORDE, MAR), (-1500, -1800): (TIERRA, None),
+            (-2304, 1024): (530, 80), (-2688, 512): (532, 96),
+            (-2688, 832): (533, 96), (-2688, 1152): (534, 96),
+            (-2688, 1472): (535, 96), (-2592, 992): (PILAR, 336)}
         for (x, y), (tag, alto) in lugares.items():
             real = self.en(x+1, y+2)
             self.assertEqual(real[0], tag, (x, y))
@@ -149,8 +152,10 @@ class IslaTests(unittest.TestCase):
         self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
 
         # Los tramos de cada arco completan el dibujo de 256, sin repetir.
-        for dibujo, eje in (("FNARCO", "y"), ("FNARCOC", "x"),
-                            ("FNARCOF", "y")):
+        arcos = [("FNARCO", "y", 1280), ("FNARCOC", "x", 0),
+                 ("FNARCOF", "y", -1024)]
+        arcos += [("FNARCOB", "y", y) for y in (512, 832, 1152, 1472)]
+        for dibujo, eje, centro in arcos:
             for lado in ("sidefront", "sideback"):
                 tramos = []
                 for l in self.linedefs:
@@ -158,7 +163,8 @@ class IslaTests(unittest.TestCase):
                     if cara.get("texturemiddle") == dibujo:
                         a, b = (self.vertexs[int(l[v])][eje]
                                 for v in ("v1", "v2"))
-                        tramos.append((cara["offsetx"], abs(a-b)))
+                        if abs((a+b)/2 - centro) < 128:
+                            tramos.append((cara["offsetx"], abs(a-b)))
                 fin = 0
                 for inicio_tramo, largo in sorted(tramos):
                     self.assertEqual(inicio_tramo, fin)
@@ -170,7 +176,7 @@ class IslaTests(unittest.TestCase):
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
         adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 38)
+        self.assertEqual(len(adornos), 51)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
@@ -181,6 +187,8 @@ class IslaTests(unittest.TestCase):
         self.assertEqual(
             [self.en(int(x)+1, int(y)+1)[0] for x, y in regresos],
             [540, 550, 520])
+        for y in (512, 832, 1152, 1472):        # el Bosque
+            self.assertEqual(self.en(-2303, y+1)[0], 530)
 
     def test_generadores(self):
         for nombre in ("mapa", "recursos"):

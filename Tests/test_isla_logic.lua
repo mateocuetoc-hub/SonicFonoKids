@@ -18,6 +18,9 @@ sfx_fndrum, sfx_fnbell = 1, 2
 fonoFlujoSesion = {mapaEducativo = 100}
 
 MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
+MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
+fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
+detectives = {}
 A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
 states, mobjinfo = {}, {}
 function freeslot() end
@@ -73,7 +76,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 38 and hud() == nil)
+assert(mo.x == 0 and creados == 55 and hud() == nil)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
@@ -114,6 +117,17 @@ antes = #ordenes
 cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
 cargar(104)
 
+-- Cada puerta del Bosque abre su silaba y se vuelve a la misma puerta.
+for i, silaba in ipairs({"MA", "PA", "BA", "ME"}) do
+    detectives.recorrido = {}
+    tics(35, 531 + i)
+    assert(ultima() == "map MAPA1" and detectives.silabaElegida == silaba)
+    assert(detectives.recorrido == nil)
+    cargar(101) assert(fonoIsla.regreso() == "MAPA4")
+    cargar(104)
+    assert(mo.x == -2304*FRACUNIT and mo.y == (192 + 320*i)*FRACUNIT)
+end
+
 -- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
 tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
 cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
@@ -121,7 +135,10 @@ cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
 -- Comandos del adulto.
 comandos.fonoisla(consoleplayer) assert(ultima() == "map MAPA4")
 cargar(104) assert(mo.x == 2304*FRACUNIT)
+detectives.silabaElegida = "PA"          -- entro a Detectives por el menu
 cargar(101) comandos.fonoisla(consoleplayer)
+cargar(104) assert(mo.y == 832*FRACUNIT)
+cargar(1) comandos.fonoisla(consoleplayer)
 cargar(104) assert(mo.x == 0)
 comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 
@@ -129,5 +146,5 @@ comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 assert(src:find('["5"] = "MAPA4"', 1, true))
 assert(src:find('"5: ISLA FONOKIDS"', 1, true))
 local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")
-assert(finales == 3)                     -- rio, circuito y aventura
+assert(finales == 4)                     -- los cuatro niveles
 print("Isla: portal, regreso y comandos correctos.")

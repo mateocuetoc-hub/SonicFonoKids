@@ -492,4 +492,13 @@ assert(pulsar("5") == nil and sesion.menu_accion_tic == nil)
 hayPremio = true
 assert(pulsar("4") == true and pulsar("4") == true)
 assert(#ordenes == 1 and ordenes[1] == "map MAPA2")
+
+-- El 2 vuelve al menu, o a la isla si vino desde alla.
+for _,viaje in ipairs({false, true}) do
+    sesion, ordenes = {}, {}
+    fonoIsla.viaje = viaje
+    assert(pulsar("2") == true and #ordenes == 1)
+    assert(ordenes[1] == (viaje and "map MAPA4" or "map MAPA0"))
+end
+fonoIsla.viaje = false
 print("OK premios")
