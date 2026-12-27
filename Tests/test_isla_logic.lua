@@ -23,7 +23,11 @@ MF_NOBLOCKMAP, MF_NOTHINK = 0, 0
 MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
 fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
 detectives = {ordenRecorrido = {"MA", "PA", "BA", "ME"}}
-A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
+MT_FONO_BANCA, S_FONO_BANCA, SPR_FBCO = 11, 11, 11
+MT_FONO_FAROL, S_FONO_FAROL, SPR_FFAR = 12, 12, 12
+MT_FONO_CHORRO, S_FONO_CHORRO, SPR_FFUE = 13, 13, 13
+MT_SPLISH, sfx_splish, abs = 14, 3, math.abs
+A, FF_FULLBRIGHT, FF_ANIMATE, MF_NOGRAVITY = 0, 0, 1, 0
 states, mobjinfo = {}, {}
 function freeslot() end
 
@@ -33,6 +37,13 @@ function COM_AddCommand(nombre, f) comandos[nombre] = f end
 function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
 function P_IsObjectOnGround() return enSuelo end
 function S_StartSoundAtVolume(_, sonido) assert(sonido) end
+local chapuzones, marcador = 0, {}
+function S_StartSound(_, sonido)
+    assert(sonido == sfx_splish)
+    chapuzones = chapuzones + 1
+end
+hud = {disable = function(dato) marcador[dato] = false end,
+    enable = function(dato) marcador[dato] = true end}
 local pasto = {tag = 500, floorpic = "FNGRASS", floorheight = 104*FRACUNIT}
 function R_PointInSubsector() return {sector = pasto} end
 function P_FloorzAtPos() return 104*FRACUNIT end
@@ -80,7 +91,23 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 61 + 8 + 46 + 21*21 and hud() == nil)
+assert(mo.x == 0 and creados == 73 + 8 + 46 + 21*21 and hud() == nil)
+
+-- En la isla no hay puntaje, reloj ni vidas; en los demas mapas vuelven.
+assert(marcador.score == false and marcador.lives == false)
+assert(marcador.time == false and marcador.rings == nil)
+cargar(103) assert(marcador.score and marcador.lives)
+cargar(104)
+
+-- Los canteros (tag 514) tienen una flor por cuadro.
+pasto.tag, creados = 514, 0
+cargar(104) assert(creados == 73 + 8 + 46 + 18*18)
+pasto.tag = 500
+
+-- La fuente salpica una vez cada vez que se entra pisando el agua.
+enSuelo = false tics(3, 511) assert(chapuzones == 0)
+enSuelo = true tics(9, 511) assert(chapuzones == 1)
+tics(2, 510) tics(2, 511) tics(1, 510) assert(chapuzones == 2)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")

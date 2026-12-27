@@ -6847,6 +6847,35 @@ do
         flags = MF_NOGRAVITY|MF_NOBLOCKMAP|MF_NOTHINK
     }
 
+    -- La plaza: bancas, faroles y el chorro de la fuente.
+    freeslot("SPR_FBCO", "S_FONO_BANCA", "MT_FONO_BANCA",
+        "SPR_FFAR", "S_FONO_FAROL", "MT_FONO_FAROL",
+        "SPR_FFUE", "S_FONO_CHORRO", "MT_FONO_CHORRO")
+
+    for tipo, dato in pairs({
+        [MT_FONO_BANCA] = {S_FONO_BANCA, SPR_FBCO},
+        [MT_FONO_FAROL] = {S_FONO_FAROL, SPR_FFAR},
+        [MT_FONO_CHORRO] = {S_FONO_CHORRO, SPR_FFUE}
+    }) do
+        states[dato[1]] = {
+            sprite = dato[2],
+            frame = A|FF_FULLBRIGHT,
+            tics = -1,
+            nextstate = dato[1]
+        }
+        mobjinfo[tipo] = {
+            spawnstate = dato[1],
+            radius = 16*FRACUNIT,
+            height = 48*FRACUNIT,
+            flags = MF_NOGRAVITY
+        }
+    end
+
+    -- El agua se mueve: cuatro cuadros, uno cada 4 tics.
+    states[S_FONO_CHORRO].frame = A|FF_FULLBRIGHT|FF_ANIMATE
+    states[S_FONO_CHORRO].var1 = 3
+    states[S_FONO_CHORRO].var2 = 4
+
     local ESPERA = TICRATE               -- un segundo quieto en el portal
 
     -- tag: piso del portal en Tools/generar_mapa_isla.py.
@@ -6883,7 +6912,7 @@ do
         {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
         {MT_FONO_JARDINERA, -320, 640, 48, 48, 1},
         {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
-        {MT_FONO_PALMERA, -704, 320, 72, 192, 1},
+        {MT_FONO_PALMERA, -896, 576, 72, 192, 1},
         {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
         {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
         {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
@@ -6935,7 +6964,19 @@ do
         {MT_FONO_ARBOL, 704, 2624, 64, 128, 2},
         {MT_FONO_ARBOL, -704, 1536, 64, 128, 3},
         {MT_FONO_ARBOL, -512, 1216, 64, 128, 2},
-        {MT_FONO_ARBOL, -896, 2560, 64, 128, 2}
+        {MT_FONO_ARBOL, -896, 2560, 64, 128, 2},
+        {MT_FONO_CHORRO, 0, 0, 64, 96, 1},
+        {MT_FONO_BANCA, 400, -16, 48, 48, 1},
+        {MT_FONO_BANCA, 304, -304, 48, 48, 1},
+        {MT_FONO_BANCA, -304, -304, 48, 48, 1},
+        {MT_FONO_FAROL, -448, 192, 24, 144, 1},
+        {MT_FONO_FAROL, -192, 448, 24, 144, 1},
+        {MT_FONO_FAROL, 192, 448, 24, 144, 1},
+        {MT_FONO_FAROL, 448, 192, 24, 144, 1},
+        {MT_FONO_FAROL, -448, -192, 24, 144, 1},
+        {MT_FONO_ARBOL, 1088, 96, 64, 128, 2},
+        {MT_FONO_ARBOL, 832, -832, 64, 128, 2},
+        {MT_FONO_ARBOL, -832, -832, 64, 128, 2}
     }
 
     -- Filas de anillos: x, y del primero; x, y del ultimo; cantidad.
@@ -6974,6 +7015,24 @@ do
                     local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
 
                     planta.frame = (n % 7 == 0 and 3 or n % 3)|FF_FULLBRIGHT
+                    planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
+                    planta.spritexoffset = 24*FRACUNIT
+                    planta.spriteyoffset = 48*FRACUNIT
+                end
+            end
+        end
+    end
+
+    -- Flores en fila sobre los canteros que rodean la plaza.
+    local function florecer()
+        for i = -9, 8 do
+            for j = -9, 8 do
+                local x, y = (i*64 + 32)*FRACUNIT, (j*64 + 32)*FRACUNIT
+
+                if R_PointInSubsector(x, y).sector.tag == 514 then
+                    local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
+
+                    planta.frame = abs(i + j) % 3|FF_FULLBRIGHT
                     planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
                     planta.spritexoffset = 24*FRACUNIT
                     planta.spriteyoffset = 48*FRACUNIT
@@ -7027,10 +7086,22 @@ do
         end
         fonoIsla.directo = false
 
+        -- En la isla nada apura: sin puntaje, reloj ni vidas. El reloj de
+        -- los demas mapas lo devuelve el bloque de MAPA2.
+        for _, dato in ipairs({"score", "lives"}) do
+            if gamemap == fonoIsla.mapa then
+                hud.disable(dato)
+            else
+                hud.enable(dato)
+            end
+        end
+
         if gamemap ~= fonoIsla.mapa then return end
 
+        hud.disable("time")
         isla.llegada = portalDeRegreso()
         sembrar()
+        florecer()
         fonoIsla.viaje = false
         fonoIsla.origen = nil
 
@@ -7101,7 +7172,16 @@ do
         if isla.llegada ~= nil then ubicar(player) end
         if isla.saliendo == true then return end
 
-        local portal = portalDe("tag", player.mo.subsector.sector.tag)
+        -- Chapuzon al entrar a la fuente.
+        local tag = player.mo.subsector.sector.tag
+        local mojado = tag == 511 and P_IsObjectOnGround(player.mo)
+        if mojado and not isla.mojado then
+            S_StartSound(player.mo, sfx_splish)
+            P_SpawnMobj(player.mo.x, player.mo.y, player.mo.z, MT_SPLISH)
+        end
+        isla.mojado = mojado
+
+        local portal = portalDe("tag", tag)
 
         -- Pasar corriendo no cuenta: hay que quedarse un segundo.
         if portal == nil or not P_IsObjectOnGround(player.mo) then

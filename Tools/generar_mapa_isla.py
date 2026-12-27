@@ -21,6 +21,7 @@ TIERRA, PLAZA, RIO, PUENTE, CIRCUITO = 500, 510, 540, 541, 550
 FERIA, BOSQUE = 520, 530
 SENDA, MIRADOR, TOBOGAN, GRADA = 560, 561, 562, 563
 PILAR, AGUA, BORDE = 580, 590, 599
+PILETA, BROCAL, COLUMNA, JARDIN, CASA = 511, 512, 513, 514, 515
 
 COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
          (-3840, -512), (-3584, -256), (-3584, 512), (-3840, 768),
@@ -69,6 +70,32 @@ CERRO = [
     (128, 768, 192, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
 ] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "FNPLANK", GRADA,
       (0, 0, 125 + 77*i)) for i in range(4)]
+
+# Casitas de la plaza: esquina, lado del frente, techo y dibujo del frente.
+# Miden 256 de frente y 128 de fondo, con techo a dos aguas.
+CASAS = [
+    (832, -128, "oeste", "FNCALIP", "FNCASAC"),
+    (512, -768, "norte", "FNDORAD", "FNCASAD"),
+    (-768, -768, "norte", "FNROJO", "FNCASAR"),
+    (-960, 256, "este", "FNAZUL", "FNCASAA"),
+]
+ALERO = 160                             # altura donde empieza el techo
+
+
+def casa(x, y, frente):
+    """(x0, y0, x1, y1) del suelo que ocupa una casita."""
+    return (x, y, x+256, y+128) if frente == "norte" else (x, y, x+128, y+256)
+
+
+for _x, _y, _frente, _techo, _ in CASAS:
+    _x0, _y0, _x1, _y1 = casa(_x, _y, _frente)
+    if _frente == "norte":
+        CERRO += [(_x0, _y0, _x1, _y0+C, _techo, CASA, (0, 1, ALERO-_y0)),
+                  (_x0, _y0+C, _x1, _y1, _techo, CASA, (0, -1, ALERO+_y1))]
+    else:
+        CERRO += [(_x0, _y0, _x0+C, _y1, _techo, CASA, (1, 0, ALERO-_x0)),
+                  (_x0+C, _y0, _x1, _y1, _techo, CASA, (-1, 0, ALERO+_x1))]
+
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
 PUENTE_X, PUENTE_Y = (2432, 2688), (1088, 1472)
@@ -187,8 +214,12 @@ def piso(x, y):
         return "FNRIO", AGUA, "mar"
     if distancia((x, y), CAUCE) < 135:
         return "FNRIO", AGUA, "cauce"
+    if abs(x) + abs(y) < C:             # la fuente de la plaza
+        return "FNRIO", COLUMNA, 104.0
     if octogonal(x, y) < 128:
-        return "FNPODIO", PLAZA, "tierra"
+        return "FNRIO", PILETA, 56.0
+    if octogonal(x, y) < 192:
+        return "FNCREMA", BROCAL, 72.0
     if octogonal(x, y) < 512:
         return "FNPATH", PLAZA, "tierra"
     if abs(x) < SALIDA[0] and SALIDA[1] < y < SALIDA[2]:
@@ -196,6 +227,8 @@ def piso(x, y):
     for textura, tag, puntos in CAMINOS:
         if distancia((x, y), puntos) < 180:
             return textura, tag, "tierra"
+    if octogonal(x, y) < 576:           # cantero de flores
+        return "FNGRASS", JARDIN, "cantero"
     if distancia((x, y), COSTA, True) < 270:
         return "FNTRACK", TIERRA, "tierra"
     return "FNGRASS", TIERRA, "tierra"
@@ -209,8 +242,10 @@ def altura(x, y, tipo):
         return MAR
     if tipo == "pilar":
         return terreno(x, y) + 256
-    if tipo == "portal":
+    if tipo in ("portal", "cantero"):
         return terreno(x, y) + 16
+    if isinstance(tipo, float):         # la fuente
+        return tipo
     if tipo == "cauce":
         # El agua va siempre 24 bajo la orilla: se sale caminando.
         return max(terreno(x, y) - HONDO, MAR)
@@ -377,9 +412,23 @@ def arco(a, b):
     return None
 
 
+def fachada(a, b):
+    """(dibujo, corrimiento de cada cara) del muro de una casita."""
+    x, y = (a[0]+b[0])/2, (a[1]+b[1])/2
+    for cx, cy, frente, _, dibujo in CASAS:
+        x0, y0, x1, y1 = casa(cx, cy, frente)
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            eje = 0 if a[1] == b[1] else 1
+            p, q = ((x0, x1), (y0, y1))[eje]
+            if y in (y0, y1) if frente != "norte" else x in (x0, x1):
+                dibujo = "FNCASAL"
+            return dibujo, [abs(u[eje] - (q if u[eje] > v[eje] else p))
+                            for u, v in ((a, b), (b, a))]
+
+
 def cosas():
-    """Inicio del jugador, mirando hacia el camino del Rio."""
-    return [(0, 0, 45, 1)]
+    """Inicio del jugador, mirando hacia la fuente y el Mirador."""
+    return [(0, -320, 90, 1)]
 
 
 def bloque(nombre, **campos):
@@ -434,7 +483,9 @@ def crear_mapa():
             campos |= dict(xpanningfloor=float(-cx % 256),
                            ypanningfloor=float(cy % 256))
         texto.append(bloque(
-            "sector", heightfloor=round(a*punto[0] + b*punto[1] + d),
+            # En las casitas, el dibujo del muro parte desde el alero.
+            "sector", heightfloor=ALERO if suelo[1] == CASA
+            else round(a*punto[0] + b*punto[1] + d),
             heightceiling=TECHO, texturefloor=suelo[0],
             textureceiling="F_SKY1", lightlevel=255, id=suelo[1], **campos))
 
@@ -455,7 +506,13 @@ def crear_mapa():
                    > 0.01 for x, y in (a, b)):
                 muro = ("FNDRSIDE" if tags & TAGS_PORTAL
                         and PILAR not in tags else "FNPKWALL")
+                if tags & {PILETA, BROCAL, COLUMNA}:
+                    muro = "FNFUENTE"
                 extra = [dict(texturebottom=muro)] * 2
+                if CASA in tags:
+                    muro, corridos = fachada(a, b)
+                    extra = [dict(texturebottom=muro, offsetx=corrido)
+                             for corrido in corridos]
             dibujo = arco(a, b)
             if dibujo:
                 campos["midpeg"] = True

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LUA = shutil.which("lua5.4") or shutil.which("lua5.3")
 MAR, TIERRA, PILAR, AGUA, BORDE = -24, 500, 580, 590, 599
 MIRADOR, TOBOGAN, GRADA = 561, 562, 563
+PILETA, BROCAL, COLUMNA, JARDIN, CASA = 511, 512, 513, 514, 515
 
 
 class IslaTests(unittest.TestCase):
@@ -109,11 +110,13 @@ class IslaTests(unittest.TestCase):
                                    s.get("floorplane_b", 0))
             if s["id"] == TOBOGAN:      # aqui si queremos resbalar
                 self.assertAlmostEqual(pendiente, 1/3, places=5)
+            elif s["id"] == CASA:       # el techo
+                self.assertEqual(pendiente, 1)
             else:
                 self.assertLess(pendiente, 0.25)
 
     def test_escalones_se_suben_caminando(self):
-        """Sin grietas, y todo desnivel mide 24 o menos, salvo pilares y Mirador."""
+        """Sin grietas, y todo desnivel mide 24 o menos, salvo lo que se salta."""
         for linea in self.linedefs:
             if "sideback" not in linea:
                 self.assertEqual((linea["special"], linea["blocking"]),
@@ -123,7 +126,7 @@ class IslaTests(unittest.TestCase):
                    for k in ("sidefront", "sideback")]
             tags = {self.sectors[s]["id"] for s in dos}
             self.assertEqual("blocking" in linea, tags == {AGUA, BORDE})
-            if tags & {PILAR, MIRADOR, TOBOGAN, GRADA}:
+            if tags & {PILAR, MIRADOR, TOBOGAN, GRADA, COLUMNA, CASA}:
                 continue
             for v in ("v1", "v2"):
                 p = self.vertexs[int(linea[v])]
@@ -166,7 +169,10 @@ class IslaTests(unittest.TestCase):
 
     def test_lugares(self):
         lugares = {
-            (0, 0): (510, 48), (1000, 1000): (540, None),
+            (0, 0): (COLUMNA, 104), (90, 0): (PILETA, 56),
+            (0, -170): (BROCAL, 72), (0, -320): (510, 48),
+            (540, 0): (JARDIN, 64), (0, -540): (550, 48),
+            (890, 0): (CASA, 219), (640, -700): (CASA, 218), (1000, 1000): (540, None),
             (2304, 1280): (540, 104), (2560, 1280): (541, 104),
             (3008, 1280): (542, 120), (2912, 1120): (PILAR, 360),
             (0, -2240): (550, 24), (0, -2816): (552, 40),
@@ -185,7 +191,7 @@ class IslaTests(unittest.TestCase):
                 self.assertAlmostEqual(real[1], alto, delta=0.6)
 
         inicio, = self.things
-        self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
+        self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, -320, 1))
 
         # Los tramos de cada arco completan el dibujo de 256, sin repetir.
         arcos = [("FNARCO", "y", 1280), ("FNARCOC", "x", 0),
@@ -208,16 +214,40 @@ class IslaTests(unittest.TestCase):
                     fin += largo
                 self.assertEqual(fin, 256, dibujo)
 
+    def test_casitas(self):
+        """Cada casita muestra su frente completo, con la puerta al medio."""
+        muros = {}
+        for l in self.linedefs:
+            a, b = ((self.vertexs[int(l[v])]["x"], self.vertexs[int(l[v])]["y"])
+                    for v in ("v1", "v2"))
+            for lado in ("sidefront", "sideback"):
+                cara = self.sidedefs[int(l[lado])] if lado in l else {}
+                dibujo = cara.get("texturebottom", "")
+                tag = self.sectors[int(cara["sector"])]["id"] if cara else CASA
+                if dibujo.startswith("FNCASA") and tag != CASA:
+                    muros.setdefault(dibujo, []).append(
+                        (cara["offsetx"], math.dist(a, b)))
+        for dibujo, ancho, caras in [("FNCASAL", 128, 8)] + [
+                ("FNCASA" + letra, 256, 2) for letra in "ACDR"]:
+            # Por fuera, los tramos cubren el dibujo entero en cada muro.
+            cubierto = sorted(x for corrido, largo in muros[dibujo]
+                              for x in range(int(corrido), int(corrido+largo)))
+            self.assertEqual(cubierto, sorted(list(range(ancho))*caras))
+        for s in self.sectors:
+            if s["id"] == CASA:
+                self.assertEqual(s["heightfloor"], 160)
+
     def test_adornos_fuera_del_camino(self):
         lua = (ROOT/"Lua/main.lua").read_text()
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
         adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 61)
+        self.assertEqual(len(adornos), 73)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
-            self.assertIn(tag, (TIERRA, 510, MIRADOR), (x, y))
+            self.assertIn(tag, (TIERRA, 510, MIRADOR)
+                          if (x, y) != (0, 0) else (COLUMNA,), (x, y))
 
         # Los puntos de regreso estan en su camino, fuera del portal.
         regresos = re.findall(r"x = (-?\d+), y = (-?\d+), angulo", isla)
