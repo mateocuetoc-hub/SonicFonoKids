@@ -1,0 +1,186 @@
+"""MAPA4: terreno, agua, portal y viaje de ida y vuelta de la isla."""
+import math
+import random
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LUA = shutil.which("lua5.4") or shutil.which("lua5.3")
+MAR, TIERRA, PORTAL, PILAR, AGUA, BORDE = -24, 500, 542, 580, 590, 599
+
+
+class IslaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        datos = (ROOT/"Maps/MAPA4.wad").read_bytes()
+        _, total, indice = struct.unpack_from("<4sII", datos)
+        cls.partes = {}
+        for i in range(total):
+            pos, largo, nombre = struct.unpack_from("<II8s", datos, indice+16*i)
+            cls.partes[nombre.rstrip(b"\0").decode()] = datos[pos:pos+largo]
+
+        bloques = {k: [] for k in
+                   ("thing", "vertex", "sector", "linedef", "sidedef")}
+        for tipo, cuerpo in re.findall(
+                r"(\w+)\{(.*?)\}", cls.partes["TEXTMAP"].decode()):
+            bloques[tipo].append({
+                k: v.strip('"') if v[0] == '"' else
+                True if v == "true" else float(v)
+                for k, v in re.findall(r'(\w+)=("[^"]*"|[^;]+);', cuerpo)})
+        for tipo, lista in bloques.items():
+            setattr(cls, tipo + "s", lista)
+
+        z, p = cls.partes["ZNODES"], 4
+        def leer(formato):
+            nonlocal p
+            valores = struct.unpack_from("<" + formato, z, p)
+            p += struct.calcsize("<" + formato)
+            return valores
+        cls.firma, cls.en_nodos = z[:4], leer("II")
+        cls.sub = leer(f"{leer('I')[0]}I")
+        cls.segs = [leer("IIIB") for _ in range(leer("I")[0])]
+        cls.nodos = [leer("12h2I") for _ in range(leer("I")[0])]
+        cls.sobra = len(z) - p
+
+        cls.sector_de, cls.forma, i = [], [], 0
+        for n in cls.sub:
+            grupo = cls.segs[i:i+n]
+            i += n
+            cls.forma.append([
+                (cls.vertexs[s[0]]["x"], cls.vertexs[s[0]]["y"])
+                for s in grupo])
+            _, _, linea, lado = grupo[0]
+            cara = cls.linedefs[linea][("sidefront", "sideback")[lado]]
+            cls.sector_de.append(int(cls.sidedefs[int(cara)]["sector"]))
+
+    def pieza(self, x, y):
+        """Baja por el BSP igual que lo hace el motor."""
+        nodo = len(self.nodos)-1
+        while not nodo & 0x80000000:
+            n = self.nodos[nodo]
+            nodo = n[12] if n[2]*(y-n[1]) - n[3]*(x-n[0]) <= 0 else n[13]
+        return nodo & 0x7fffffff
+
+    def altura(self, sector, x, y):
+        s = self.sectors[sector]
+        if "floorplane_a" not in s:
+            return s["heightfloor"]
+        return -(s["floorplane_a"]*x + s["floorplane_b"]*y + s["floorplane_d"])
+
+    def en(self, x, y):
+        sector = self.sector_de[self.pieza(x, y)]
+        return self.sectors[sector]["id"], self.altura(sector, x, y)
+
+    def test_estructura(self):
+        self.assertEqual(list(self.partes),
+                         ["MAPA4", "TEXTMAP", "ZNODES", "ENDMAP"])
+        self.assertEqual((self.firma, self.sobra), (b"XGL2", 0))
+        self.assertEqual(self.en_nodos, (len(self.vertexs), 0))
+        self.assertEqual(sum(self.sub), len(self.segs))
+        self.assertEqual(len(self.nodos), len(self.sub)-1)
+
+        area = 0
+        for puntos in self.forma:
+            for a, b in zip(puntos, puntos[1:] + puntos[:1]):
+                area += (b[0]-a[0])*(a[1]+b[1])/2
+                for p in puntos:       # convexo, con el interior a la derecha
+                    self.assertLessEqual((b[0]-a[0])*(p[1]-a[1])
+                                         - (b[1]-a[1])*(p[0]-a[0]), 0)
+        self.assertEqual(area, 10240*9216)      # sin huecos ni traslapes
+
+    def test_bsp_llega_a_la_pieza_correcta(self):
+        azar = random.Random(4)
+        for _ in range(3000):
+            x, y = azar.uniform(-5119, 5119), azar.uniform(-4607, 4607)
+            puntos = self.forma[self.pieza(x, y)]
+            for a, b in zip(puntos, puntos[1:] + puntos[:1]):
+                self.assertLess((b[0]-a[0])*(y-a[1])
+                                - (b[1]-a[1])*(x-a[0]), 1, (x, y))
+
+    def test_pendientes_no_resbalan(self):
+        for s in self.sectors:
+            pendiente = math.hypot(s.get("floorplane_a", 0),
+                                   s.get("floorplane_b", 0))
+            self.assertLess(pendiente, 0.25)
+
+    def test_escalones_se_suben_caminando(self):
+        """Sin grietas, y todo desnivel mide 24 o menos, salvo los pilares."""
+        for linea in self.linedefs:
+            if "sideback" not in linea:
+                self.assertEqual((linea["special"], linea["blocking"]),
+                                 (41, True))
+                continue
+            dos = [int(self.sidedefs[int(linea[k])]["sector"])
+                   for k in ("sidefront", "sideback")]
+            tags = {self.sectors[s]["id"] for s in dos}
+            self.assertEqual("blocking" in linea, tags == {AGUA, BORDE})
+            if PILAR in tags:
+                continue
+            for v in ("v1", "v2"):
+                p = self.vertexs[int(linea[v])]
+                a, b = (self.altura(s, p["x"], p["y"]) for s in dos)
+                self.assertLess(abs(a-b), 24.01, (p, tags))
+                if abs(a-b) > 0.01:
+                    self.assertIn("texturebottom",
+                                  self.sidedefs[int(linea["sidefront"])])
+
+    def test_lugares(self):
+        lugares = {
+            (0, 0): (510, 48), (1000, 1000): (540, None),
+            (2304, 1280): (540, 104), (2560, 1280): (541, 104),
+            (3008, 1280): (PORTAL, 120), (2912, 1120): (PILAR, 360),
+            (2560, 1000): (AGUA, 80), (4500, 0): (AGUA, MAR),
+            (5000, 0): (BORDE, MAR), (-2560, -1000): (TIERRA, None)}
+        for (x, y), (tag, alto) in lugares.items():
+            real = self.en(x+1, y+2)
+            self.assertEqual(real[0], tag, (x, y))
+            if alto is not None:
+                self.assertAlmostEqual(real[1], alto, delta=0.6)
+
+        inicio, = self.things
+        self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
+
+        # Arco: cuatro lados de dibujo que completan 256 por cara.
+        arco = [l for l in self.linedefs if self.sidedefs[
+            int(l["sidefront"])].get("texturemiddle") == "FNARCO"]
+        self.assertEqual(sum(abs(
+            self.vertexs[int(l["v1"])]["y"] - self.vertexs[int(l["v2"])]["y"])
+            for l in arco), 256)
+
+    def test_adornos_fuera_del_camino(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
+        bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
+        adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
+        self.assertEqual(len(adornos), 24)
+        for x, y in adornos:
+            x, y = int(x), int(y)
+            tag, _ = self.en(x+.5, y+.3)
+            self.assertIn(tag, (TIERRA, 510), (x, y))
+
+        # El punto de regreso esta en el camino, fuera del portal.
+        x, y = map(int, re.search(r"x = (\d+), y = (\d+), angulo",
+                                  isla).groups())
+        self.assertEqual(self.en(x+1, y+1)[0], 540)
+
+    def test_generadores(self):
+        for nombre in ("mapa", "recursos"):
+            r = subprocess.run(
+                [sys.executable, "-B", f"Tools/generar_{nombre}_isla.py",
+                 "--check"], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    @unittest.skipUnless(LUA, "Falta Lua: sudo apt install lua5.4")
+    def test_viaje_de_ida_y_vuelta(self):
+        r = subprocess.run([LUA, "Tests/test_isla_logic.lua"],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -63,6 +63,12 @@ python3 Tools/generar_mapa_silabas.py --check Maps/MAPA3.wad
 python3 Tools/generar_recursos_silabas.py --check
 cp -- Maps/MAPA3.wad "$BUILD_DIR/Maps/MAPA3.wad"
 test -s SOC/mapa3.soc
+
+# MAPA4: la isla que une las actividades.
+python3 Tools/generar_mapa_isla.py --check Maps/MAPA4.wad
+python3 Tools/generar_recursos_isla.py --check
+cp -- Maps/MAPA4.wad "$BUILD_DIR/Maps/MAPA4.wad"
+test -s SOC/mapa4.soc
 test -s Music/O_FNK01.ogg
 
 test -f Flats/FNPAVE.png
@@ -98,7 +104,8 @@ PY
 
 (
     cd "$BUILD_DIR"
-    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad Maps/MAPA2.wad Maps/MAPA3.wad
+    zip -qr "$BUILD_PK3" Maps/MAPA0.wad Maps/MAPA1.wad Maps/MAPA2.wad Maps/MAPA3.wad \
+        Maps/MAPA4.wad
 )
 
 python3 - "$BUILD_PK3" <<'PY'
