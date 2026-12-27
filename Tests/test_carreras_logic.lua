@@ -444,6 +444,17 @@ local function premio(tecla, fase)
     return usada, table.concat(llamadas, ","), ordenes[1]
 end
 
+-- La meta no puede cambiar de mapa sola mientras se elige el premio.
+SSF_EXIT, fonoMapaAventura = 4, {sectorMeta=160}
+local meta, otro = {tag=160, specialflags=5}, {tag=150, specialflags=4}
+sectors = {iterate=function(_, previo)
+    if previo == nil then return meta end
+    if previo == meta then return otro end
+end}
+gamemap = 100
+hooks.MapLoad()
+assert(meta.specialflags == 1 and otro.specialflags == 4)
+
 local usada, hizo, orden = premio("2")
 assert(usada and hizo == "resumen" and orden == "map MAPA2")
 assert(fonoFlujoSesion.fase == "cambiando_juego")

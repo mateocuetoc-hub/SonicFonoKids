@@ -3827,9 +3827,6 @@ local function fonoPrepararMeta(player)
     fonoLimpiarMuroMeta()
     fonoFlujoSesion.fase = "meta_lista"
 
-    -- Dejamos configurada la salida antes de que Sonic alcance la meta.
-    G_SetCustomExitVars(fonoFlujoSesion.mapaJuego, 1)
-
     CONS_Printf(player, "Todas las actividades fueron completadas.")
     CONS_Printf(player, "Meta desbloqueada: avanza hasta el final del recorrido.")
 
@@ -4280,6 +4277,18 @@ do
         return gamemap == fonoFlujoSesion.mapaEducativo
             and fonoFlujoSesion.fase == "eligiendo_premio"
     end
+
+    -- La meta es una salida del motor: a los 3 segundos cambiaba de mapa
+    -- sola, sin esperar la eleccion. Desde aqui solo decide el menu.
+    addHook("MapLoad", function()
+        if gamemap ~= fonoFlujoSesion.mapaEducativo then return end
+
+        for sector in sectors.iterate do
+            if sector.tag == fonoMapaAventura.sectorMeta then
+                sector.specialflags = sector.specialflags & ~SSF_EXIT
+            end
+        end
+    end)
 
     addHook("PlayerCmd", function(player, cmd)
         if cmd == nil or not eligiendo() then return end
