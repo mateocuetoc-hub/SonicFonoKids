@@ -18,6 +18,7 @@ TECHO, MAR, HONDO = 2048, -24, 24
 
 # Tags que leen Lua/main.lua y las pruebas.
 TIERRA, PLAZA, RIO, PUENTE, CIRCUITO = 500, 510, 540, 541, 550
+FERIA = 520
 PILAR, AGUA, BORDE = 580, 590, 599
 
 COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
@@ -32,6 +33,7 @@ RELIEVE = [
     (0, 2560, 128, 512, 1280),          # aqui ira el Mirador
     (-2560, 1280, 120, 512, 1280),      # aqui ira el Bosque
     (-1280, -768, 104, 0, 768),
+    (-2816, -1024, 48, 640, 1280),      # La Feria
     (1280, -1280, 112, 0, 768),
     (0, -2560, 24, 640, 1408),          # El Circuito
     (384, -1408, 112, 0, 640),          # loma del camino dorado
@@ -45,6 +47,7 @@ CAMINOS = [
     ("FNCALIP", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
     ("FNDORAD", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
                            (0, -1984), (0, -2816)]),
+    ("FNROJO", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
 ]
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
@@ -55,6 +58,8 @@ SALIDA = 128, -2688, -2560              # franja de cuadros ante el Circuito
 PORTALES = [
     ((3008, 1280), 542, "FNDRUM", "FNARCO", ((2880, 1408), (2880, 1152))),
     ((0, -2816), 552, "FNMETA", "FNARCOC", ((128, -2688), (-128, -2688))),
+    ((-3008, -1024), 522, "FNPODIO", "FNARCOF",
+     ((-2880, -896), (-2880, -1152))),
 ]
 TAGS_PORTAL = {portal[1] for portal in PORTALES}
 

@@ -3983,7 +3983,7 @@ local function fonoRegresarAlMapaEducativo(player, motivo)
     fonoFlujoSesion.reiniciarActividadesAlVolver = false
 
     CONS_Printf(destino, tostring(motivo or "Juego libre finalizado."))
-    CONS_Printf(destino, "Regresando al menu principal...")
+    CONS_Printf(destino, "Regresando...")
 
     if fonoFlujoSesion.origenPremio ~= "detectives"
     and #fonoFlujoSesion.resultados > 0 then
@@ -3994,7 +3994,7 @@ local function fonoRegresarAlMapaEducativo(player, motivo)
     detectives.recorrido = nil
     fonoBienvenidaIniciada = false
 
-    COM_BufInsertText(destino, "map MAPA0")
+    COM_BufInsertText(destino, "map " .. fonoIsla.regreso())
 end
 
 local revisarCierreActividadBaseAventura = revisarCierreActividad
@@ -4312,7 +4312,8 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 130, 230, 22, 31)
-        v.drawString(160, 137, "3 - VOLVER AL INICIO",
+        v.drawString(160, 137, fonoIsla.viaje
+            and "3 - VOLVER A LA ISLA" or "3 - VOLVER AL INICIO",
             0, "thin-center")
     end, "game")
 
@@ -6777,6 +6778,22 @@ end
 -- La isla une las actividades. Cada portal lleva a un mapa y, al
 -- terminar, el nino vuelve frente al mismo portal.
 do
+    freeslot("SPR_FCRP", "S_FONO_CARPA", "MT_FONO_CARPA")
+
+    states[S_FONO_CARPA] = {
+        sprite = SPR_FCRP,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_CARPA
+    }
+
+    mobjinfo[MT_FONO_CARPA] = {
+        spawnstate = S_FONO_CARPA,
+        radius = 32*FRACUNIT,
+        height = 128*FRACUNIT,
+        flags = MF_NOGRAVITY
+    }
+
     local ESPERA = TICRATE               -- un segundo quieto en el portal
 
     -- tag: piso del portal en Tools/generar_mapa_isla.py.
@@ -6787,7 +6804,10 @@ do
             x = 2304, y = 1280, angulo = ANGLE_180},
         {tag = 552, gamemap = 102, mapa = "MAPA2",
             nombre = "CIRCUITO DE CARRERAS",
-            x = 0, y = -2240, angulo = ANGLE_90}
+            x = 0, y = -2240, angulo = ANGLE_90},
+        {tag = 522, gamemap = 100, mapa = "MAPA0",
+            nombre = "AVENTURA CLASICA",
+            x = -2432, y = -1024, angulo = 0}
     }
 
     -- Tipo, x, y, desfase x, desfase y, escala.
@@ -6823,7 +6843,13 @@ do
         {MT_FONO_JARDINERA, 256, -1984, 48, 48, 1},
         {MT_FONO_JARDINERA, -256, -1984, 48, 48, 1},
         {MT_FONO_PALMERA, 704, -1408, 72, 192, 1},
-        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1}
+        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1},
+        {MT_FONO_CARPA, -2944, -512, 64, 128, 3},
+        {MT_FONO_CARPA, -2944, -1536, 64, 128, 3},
+        {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
+        {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
+        {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
+        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1}
     }
 
     local isla = {espera = 0}
@@ -6838,11 +6864,18 @@ do
     addHook("MapLoad", function()
         isla = {espera = 0}
 
-        -- En el menu principal termina el viaje.
+        -- Desde el portal, la aventura parte sola y sin mostrar el menu.
+        -- Por cualquier otro camino, en el menu termina el viaje.
         if gamemap == fonoFlujoSesion.mapaEducativo then
-            fonoIsla.viaje = false
-            fonoIsla.origen = nil
+            if fonoIsla.directo == true then
+                fonoBienvenidaIniciada = true
+                isla.partir = true
+            else
+                fonoIsla.viaje = false
+                fonoIsla.origen = nil
+            end
         end
+        fonoIsla.directo = false
 
         if gamemap ~= fonoIsla.mapa then return end
 
@@ -6877,11 +6910,17 @@ do
     end
 
     addHook("ThinkFrame", function()
-        if gamemap ~= fonoIsla.mapa then return end
+        if gamemap ~= fonoIsla.mapa and isla.partir ~= true then return end
 
         local player = consoleplayer
         if player == nil or player.mo == nil
         or player.mo.valid ~= true then
+            return
+        end
+
+        if isla.partir == true then
+            isla.partir = false
+            COM_BufInsertText(player, "fonoaventura Demo_001 no_registrada")
             return
         end
 
@@ -6908,6 +6947,7 @@ do
         isla.saliendo = true
         fonoIsla.viaje = true
         fonoIsla.origen = portal.gamemap
+        fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
         S_StartSoundAtVolume(nil, sfx_fnbell, 200, player)
         COM_BufInsertText(player, "map " .. portal.mapa)
     end)

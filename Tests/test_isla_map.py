@@ -135,9 +135,10 @@ class IslaTests(unittest.TestCase):
             (2304, 1280): (540, 104), (2560, 1280): (541, 104),
             (3008, 1280): (542, 120), (2912, 1120): (PILAR, 360),
             (0, -2240): (550, 24), (0, -2816): (552, 40),
+            (-2432, -1024): (520, 48), (-3008, -1024): (522, 64),
             (160, -2720): (PILAR, 280), (-160, -2720): (PILAR, 280),
             (2560, 1000): (AGUA, 80), (4500, 0): (AGUA, MAR),
-            (5000, 0): (BORDE, MAR), (-2560, -1000): (TIERRA, None)}
+            (5000, 0): (BORDE, MAR), (-2560, 500): (TIERRA, None)}
         for (x, y), (tag, alto) in lugares.items():
             real = self.en(x+1, y+2)
             self.assertEqual(real[0], tag, (x, y))
@@ -148,7 +149,8 @@ class IslaTests(unittest.TestCase):
         self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
 
         # Los tramos de cada arco completan el dibujo de 256, sin repetir.
-        for dibujo, eje in (("FNARCO", "y"), ("FNARCOC", "x")):
+        for dibujo, eje in (("FNARCO", "y"), ("FNARCOC", "x"),
+                            ("FNARCOF", "y")):
             for lado in ("sidefront", "sideback"):
                 tramos = []
                 for l in self.linedefs:
@@ -168,7 +170,7 @@ class IslaTests(unittest.TestCase):
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
         adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 32)
+        self.assertEqual(len(adornos), 38)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
@@ -177,7 +179,8 @@ class IslaTests(unittest.TestCase):
         # Los puntos de regreso estan en su camino, fuera del portal.
         regresos = re.findall(r"x = (-?\d+), y = (-?\d+), angulo", isla)
         self.assertEqual(
-            [self.en(int(x)+1, int(y)+1)[0] for x, y in regresos], [540, 550])
+            [self.en(int(x)+1, int(y)+1)[0] for x, y in regresos],
+            [540, 550, 520])
 
     def test_generadores(self):
         for nombre in ("mapa", "recursos"):

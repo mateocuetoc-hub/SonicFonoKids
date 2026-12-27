@@ -43,6 +43,20 @@ def arco(x, y, colores, ancho):
                   ruido(x//3, y//3) % 13 - 6), 255)
 
 
+def carpa(x, y):
+    """Carpa de feria de 128x128, a franjas rojas y crema."""
+    dx = x-63.5
+    if y < 12:                          # banderin
+        return (*DORADO, 255) if 0 <= dx < 18-abs(y-6)*3 else (0, 0, 0, 0)
+    ancho = 4 + (y-12)*1.15 if y < 60 else 60 if y < 72 else 52
+    if abs(dx) > ancho or y >= 72 and abs(dx) < 16 + (y-72)*0.15:
+        return (0, 0, 0, 0)
+    if y >= 66 and y < 72 or abs(dx) > ancho-2:
+        return (*tono(DORADO, -40), 255)
+    color = (ROJO, CREMA)[int((dx/ancho+1)*4.5) % 2]
+    return (*tono(color, -24 if y >= 72 else 0), 255)
+
+
 def texturas():
     return {
         "Flats/FNCALIP.png": png(64, lambda x, y: camino(x, y, CALIPSO)),
@@ -51,6 +65,10 @@ def texturas():
             x, y, (CALIPSO, BLANCO, AZUL, BLANCO, ROJO, CREMA), 22)),
         "Textures/FNARCOC.png": png_transparente(256, 256, lambda x, y: arco(
             x, y, (BLANCO, (53, 61, 58)), 12)),
+        "Flats/FNROJO.png": png(64, lambda x, y: camino(x, y, ROJO)),
+        "Textures/FNARCOF.png": png_transparente(256, 256, lambda x, y: arco(
+            x, y, (ROJO, CREMA, DORADO, CREMA), 22)),
+        "Sprites/FCRPA0.png": png_transparente(128, 128, carpa),
     }
 
 

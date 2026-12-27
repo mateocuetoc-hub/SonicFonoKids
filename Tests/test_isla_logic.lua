@@ -17,6 +17,11 @@ MT_FONO_JARDINERA, MT_FONO_ESTANTARTE, MT_FONO_TROFEO = 3, 4, 5
 sfx_fndrum, sfx_fnbell = 1, 2
 fonoFlujoSesion = {mapaEducativo = 100}
 
+MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
+A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
+states, mobjinfo = {}, {}
+function freeslot() end
+
 local hooks, comandos, ordenes, enSuelo, creados = {}, {}, {}, true, 0
 function addHook(nombre, f) hooks[nombre] = f end
 function COM_AddCommand(nombre, f) comandos[nombre] = f end
@@ -68,7 +73,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 32 and hud() == nil)
+assert(mo.x == 0 and creados == 38 and hud() == nil)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
@@ -94,6 +99,21 @@ cargar(102) assert(fonoIsla.regreso() == "MAPA4")
 cargar(104)
 assert(mo.x == 0 and mo.y == -2240*FRACUNIT and mo.angle == 90)
 
+-- La Feria parte la aventura sola, una vez y sin menu.
+fonoBienvenidaIniciada = false
+local antes = #ordenes
+tics(35, 522) assert(ultima() == "map MAPA0")
+cargar(100) tics(5, 510)
+assert(fonoBienvenidaIniciada and #ordenes == antes + 2)
+assert(ultima() == "fonoaventura Demo_001 no_registrada")
+-- El viaje sobrevive al juego libre y a la carrera de premio.
+cargar(1) cargar(102) assert(fonoIsla.regreso() == "MAPA4")
+cargar(104) assert(mo.x == -2432*FRACUNIT)
+-- Abrir despues el menu no la parte de nuevo.
+antes = #ordenes
+cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
+cargar(104)
+
 -- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
 tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
 cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
@@ -109,5 +129,5 @@ comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 assert(src:find('["5"] = "MAPA4"', 1, true))
 assert(src:find('"5: ISLA FONOKIDS"', 1, true))
 local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")
-assert(finales == 2)                     -- rio y circuito
+assert(finales == 3)                     -- rio, circuito y aventura
 print("Isla: portal, regreso y comandos correctos.")
