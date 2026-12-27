@@ -1,4 +1,5 @@
 """MAPA3: geometria del rio, empaquetado de recursos y conteo del tambor."""
+import math
 import random
 import re
 import shutil
@@ -109,26 +110,56 @@ class RioTests(unittest.TestCase):
             **{t:-48 for t in range(410,417)}
         })
 
-        x,y,angulo,tipo,_ = self.cosas[0]
+        (x,y,angulo,tipo,_), = self.cosas       # lo demas nace en Lua
         self.assertEqual((angulo,tipo,self.tag_en(x,y)),(90,1,401))
-        for x,y,*_ in self.cosas[1:]:
-            self.assertIn(self.tag_en(x,y),(401,420))
 
     def test_adornos_fuera_del_camino(self):
         lua = (ROOT/"Lua/main.lua").read_text()
         bloque = lua.split("local adornos = {",1)[1].split("\n    }\n",1)[0]
         adornos = re.findall(
-            r"\{MT_FONO_(\w+), (-?\d+), (-?\d+), (\d+), (\d+), (\d+)\}",bloque)
-        self.assertEqual(len(adornos),16)
+            r"\{MT_(\w+), (-?\d+), (-?\d+)\}",bloque)
+        self.assertEqual(len(adornos),26)
 
         for tipo,*datos in adornos:
-            x,y,ancho,alto,escala = map(int,datos)
-            self.assertIn(self.tag_en(x,y),(401,420),tipo)
-            self.assertLess(alto*escala,320)
-            self.assertLess(abs(x)+ancho*escala,768)
-            # Nada estorba el paso del tambor al podio.
-            if y < 1152:
-                self.assertGreater(abs(x)-ancho*escala,128,tipo)
+            x,y = map(int,datos)
+            # Los arboles miden unos 100 a cada lado; lo demas, 48 o menos.
+            ancho = 100 if tipo.endswith("TREE") else 48
+            for lado in (-1,1):
+                self.assertIn(self.tag_en(lado*x,y),(401,420),tipo)
+            self.assertLess(x+48,768)
+            # Nada estorba el camino ni tapa la campana (288, -288).
+            self.assertGreater(x-ancho,128,tipo)
+            self.assertGreater(math.dist((x,y),(288,-288)),250,tipo)
+
+    def test_publico_en_su_orilla(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        def lista(nombre):
+            texto = lua.split(f"local {nombre} = {{",1)[1].split("}}",1)[0]
+            texto = texto.split("\n    }\n",1)[0]
+            return [tuple(map(int,p)) for p in
+                    re.findall(r"\{(\d+), (-?\d+)",texto)]
+        for x,y in lista("lugares"):
+            for lado in (-1,1):
+                self.assertIn(self.tag_en(lado*x,y),(401,420))
+            self.assertGreater(x,192)           # al lado, nunca al medio
+        self.assertEqual(len(lista("peces")),3)
+        for x,y in lista("peces"):
+            for lado in (-1,1):
+                self.assertEqual(self.tag_en(lado*x,y),410)
+
+    def test_todo_es_de_srb2(self):
+        """Ni pisos ni muros propios: solo los que trae el juego."""
+        nombres = {n.rstrip(b"\0").decode() for s in self.sectores
+                   for n in s[2:4]}
+        nombres |= {n.rstrip(b"\0").decode() for l in self.lados
+                    for n in l[2:5]}
+        self.assertEqual({n for n in nombres if n.startswith("FN")},set())
+        self.assertEqual({s[1] for s in self.sectores},{256})
+        # Bosque de pocos colores: tres pisos y el agua, tres muros.
+        self.assertEqual({s[2].rstrip(b"\0").decode() for s in self.sectores},
+                         {"GFZFLR02","DIRT","ACZFLR20","LWATER1"})
+        self.assertEqual(nombres & {"JNGWL08","JNGWD8","LFALL1"},
+                         {"JNGWL08","JNGWD8","LFALL1"})
 
     def test_palabras_y_silabas(self):
         lua = (ROOT/"Lua/main.lua").read_text()

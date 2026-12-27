@@ -6216,28 +6216,34 @@ do
         }
     }
 
-    -- Tipo, x, y, medio ancho y alto del dibujo, y escala.
+    -- El bosque: objetos de SRB2 a los dos lados: tipo, x, y.
+    -- Una sola clase de arbol y de flor, para no recargar la vista.
     local adornos = {
-        {MT_FONO_CAMPANA, 288, -288, 48, 128, 1},
-        {MT_FONO_TROFEO, 0, 1232, 48, 96, 2},
+        {MT_GFZTREE, 620, -1000}, {MT_GFZTREE, 640, -600},
+        {MT_GFZTREE, 640, -170}, {MT_BERRYBUSH, 420, -1160},
+        {MT_BUSH, 470, -780},
+        {MT_BSZTULIP_YELLOW, 180, -1220}, {MT_BSZTULIP_YELLOW, 180, -1100},
+        {MT_BSZTULIP_YELLOW, 180, -980}, {MT_BSZTULIP_YELLOW, 180, -860},
+        {MT_BSZTULIP_YELLOW, 520, -1010}, {MT_BSZTULIP_YELLOW, 560, -930},
+        {MT_BSZTULIP_YELLOW, 540, -610}, {MT_BSZTULIP_YELLOW, 580, -540},
+        {MT_BSZTULIP_YELLOW, 540, -200}, {MT_BSZTULIP_YELLOW, 580, -250},
 
-        {MT_FONO_ESTANTARTE, -240, 680, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 240, 680, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -240, 1232, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 240, 1232, 48, 128, 1},
-
-        {MT_FONO_JARDINERA, -330, 800, 48, 48, 1},
-        {MT_FONO_JARDINERA, 330, 800, 48, 48, 1},
-        {MT_FONO_JARDINERA, -330, 1024, 48, 48, 1},
-        {MT_FONO_JARDINERA, 330, 1024, 48, 48, 1},
-
-        {MT_FONO_PALMERA, -560, 760, 72, 192, 1},
-        {MT_FONO_PALMERA, 560, 760, 72, 192, 1},
-        {MT_FONO_PALMERA, -520, 1180, 72, 192, 1},
-        {MT_FONO_PALMERA, 520, 1180, 72, 192, 1},
-        {MT_FONO_PALMERA, -560, -112, 72, 192, 1},
-        {MT_FONO_PALMERA, 560, -112, 72, 192, 1}
+        {MT_GFZTREE, 600, 720}, {MT_GFZTREE, 640, 960},
+        {MT_GFZTREE, 600, 1220}, {MT_BERRYBUSH, 440, 860},
+        {MT_BUSH, 440, 1080},
+        {MT_BSZTULIP_YELLOW, 420, 700}, {MT_BSZTULIP_YELLOW, 470, 740},
+        {MT_BSZTULIP_YELLOW, 520, 980}, {MT_BSZTULIP_YELLOW, 560, 1060},
+        {MT_BSZTULIP_YELLOW, 500, 1180}, {MT_BSZTULIP_YELLOW, 440, 1210}
     }
+
+    -- El publico: animales de SRB2 en las dos orillas, y peces en el rio.
+    -- Mientras se trabaja estan quietos; saltan solo cuando hay un acierto.
+    local ANIMALES = {SPR_FL02, SPR_FL03, SPR_FL05, SPR_FL11, SPR_FL15}
+    local lugares = {
+        {210, -56}, {320, -56}, {430, -56}, {540, -56},
+        {230, 900}, {230, 1010}, {230, 1120}
+    }
+    local peces = {{300, 160}, {520, 300}, {260, 430}}
 
     local rio = {}
 
@@ -6295,7 +6301,7 @@ do
         local piedra = rio.piedras[numero]
         if piedra == nil then return end
 
-        piedra.floorpic = "FNPLANK"
+        piedra.floorpic = "WOODFLR4"
         rio.subiendo = numero
         S_StartSoundAtVolume(nil, sfx_splish, 200, player)
     end
@@ -6319,17 +6325,71 @@ do
     end
 
     local function crearAdornos()
-        for _, dato in ipairs(adornos) do
-            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
-                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+        local function animal(dibujo, x, y, pez)
+            local mo = P_SpawnMobj(x*FRACUNIT, y*FRACUNIT,
+                ONFLOORZ, MT_FONO_ANIMAL)
 
-            if objeto ~= nil and objeto.valid then
-                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
-                objeto.spritexoffset = dato[4]*FRACUNIT
-                objeto.spriteyoffset = dato[5]*FRACUNIT
-                objeto.scale = dato[6]*FRACUNIT
+            mo.sprite = dibujo
+            mo.scale = 2*FRACUNIT
+            table.insert(rio.publico, {mo = mo, x = x*FRACUNIT,
+                y = y*FRACUNIT, z = mo.z, pez = pez})
+        end
+
+        for lado = -1, 1, 2 do
+            for _, dato in ipairs(adornos) do
+                local objeto = P_SpawnMobj(lado*dato[2]*FRACUNIT,
+                    dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+                objeto.flags = objeto.flags & ~MF_SOLID
+            end
+
+            for i, lugar in ipairs(lugares) do
+                animal(ANIMALES[(i + lado + 1) % #ANIMALES + 1],
+                    lado*lugar[1], lugar[2])
+            end
+            for _, lugar in ipairs(peces) do
+                animal(SPR_FL08, lado*lugar[1], lugar[2], true)
             end
         end
+
+        local campana = P_SpawnMobj(CAMPANA_X, CAMPANA_Y,
+            ONFLOORZ, MT_FONO_CAMPANA)
+        campana.renderflags = campana.renderflags|RF_ABSOLUTEOFFSETS
+        campana.spritexoffset = 48*FRACUNIT
+        campana.spriteyoffset = 128*FRACUNIT
+
+        -- El premio: un anillo gigante detras del podio.
+        rio.premio = P_SpawnMobj(0, 1240*FRACUNIT, 40*FRACUNIT,
+            MT_FONO_ANIMAL)
+        rio.premio.sprite = SPR_RING
+        rio.premio.scale = 4*FRACUNIT
+    end
+
+    local function moverPublico(player)
+        local fiesta = rio.fase == "puente" or rio.fase == "terminado"
+            or rio.fase == "respuesta" and rio.correcto == true
+
+        for i, animal in ipairs(rio.publico) do
+            local salto = 0
+
+            if fiesta then
+                salto = abs(sin((leveltime*9 + i*50)*ANG1))
+            end
+
+            -- Los peces solo se asoman para celebrar.
+            local alto = animal.pez and 90*salto - 40*FRACUNIT or 28*salto
+
+            P_MoveOrigin(animal.mo, animal.x, animal.y, animal.z + alto)
+            animal.mo.frame = salto > FRACUNIT/3 and 2 or A
+            animal.mo.angle = R_PointToAngle2(animal.x, animal.y,
+                player.mo.x, player.mo.y)
+            if animal.pez and not fiesta then
+                animal.mo.flags2 = animal.mo.flags2|MF2_DONTDRAW
+            else
+                animal.mo.flags2 = animal.mo.flags2 & ~MF2_DONTDRAW
+            end
+        end
+
+        rio.premio.frame = leveltime/2 % 24|FF_FULLBRIGHT
     end
 
     -- Un estallido de 16 chispas del mismo color sobre la plaza.
@@ -6369,7 +6429,7 @@ do
     addHook("MapLoad", function()
         rio = {golpes = 0, arriba = false, saltando = false,
             enCampana = false, fase = "inactivo",
-            piedras = {}, barrera = {}}
+            piedras = {}, barrera = {}, publico = {}}
 
         if gamemap ~= MAPA then return end
 
@@ -6477,7 +6537,10 @@ do
     end
 
     addHook("ThinkFrame", function()
-        if gamemap ~= MAPA or rio.fase == "inactivo" then return end
+        if gamemap ~= MAPA or rio.publico == nil
+        or rio.fase == "inactivo" then
+            return
+        end
 
         local player = consoleplayer
         if player == nil or player.mo == nil
@@ -6487,6 +6550,7 @@ do
 
         contarSaltos(player, player.mo)
         moverPiedra()
+        moverPublico(player)
 
         if rio.fase == "respuesta" then
             avanzarRespuesta(player)

@@ -15,8 +15,16 @@ SPR_FCAM, S_FONO_CAMPANA, S_FONO_PAN = 1, 1, 2
 MT_FONO_CAMPANA, MT_FONO_DIBUJO, MT_FONO_BARRERA = 1, 2, 3
 sfx_fndrum, sfx_fnbell, sfx_itemup, sfx_fnvict, sfx_splish = 1, 2, 3, 4, 5
 S_INVISIBLE, S_NULL, S_FONO_CHISPA, MT_FONO_CHISPA = 3, 0, 4, 4
-MT_FONO_TROFEO, MT_FONO_ESTANTARTE = 5, 6
-MT_FONO_JARDINERA, MT_FONO_PALMERA = 7, 8
+MT_FONO_ANIMAL, ANG1, abs = 5, 1, math.abs
+-- Los objetos y dibujos que trae SRB2 solo necesitan un numero propio.
+local propios = 100
+setmetatable(_G, {__index = function(t, nombre)
+    if nombre:find("^MT_") or nombre:find("^SPR_") then
+        propios = propios + 1
+        rawset(t, nombre, propios)
+        return propios
+    end
+end})
 SPR_THOK, MF_NOCLIP, MF_NOCLIPHEIGHT = 2, 8, 16
 ANGLE_22h, sfx_pop = 1, 6
 SKINCOLOR_RED, SKINCOLOR_YELLOW, SKINCOLOR_GREEN = 1, 2, 3
@@ -29,7 +37,10 @@ leveltime = 0
 
 local hooks, enSuelo, dibujada, chispas, adornados = {}, true, nil, 0, 0
 local sonidos = {0, 0, 0, 0, 0, 0}
-local barreras, ordenes, mapa = {}, {}, {}
+local barreras, ordenes, mapa, animales = {}, {}, {}, {}
+function sin(a) return math.floor(math.sin(math.rad(a))*FRACUNIT) end
+function R_PointToAngle2() return 0 end
+function P_MoveOrigin(o, _, _, z) o.z = z end
 function freeslot() end
 function COM_AddCommand() end
 function addHook(nombre, f) hooks[nombre] = f end
@@ -40,10 +51,11 @@ function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
 function P_InstaThrust(_, angulo, fuerza) assert(angulo and fuerza) end
 function P_RemoveMobj(o) o.valid = false barreras[o] = nil end
 function P_SpawnMobj(_, y, _, tipo)
-    local o = {valid=true, z=0, renderflags=0, flags2=0}
+    local o = {valid=true, z=0, renderflags=0, flags=0, flags2=0}
     assert(tipo ~= nil)
     if tipo == MT_FONO_CHISPA then chispas = chispas + 1 end
-    if tipo == MT_FONO_CAMPANA or tipo >= MT_FONO_TROFEO then
+    if tipo == MT_FONO_ANIMAL then animales[#animales+1] = o end
+    if tipo == MT_FONO_CAMPANA or tipo > MT_FONO_ANIMAL then
         adornados = adornados + 1
     end
     if tipo == MT_FONO_BARRERA then
@@ -57,9 +69,9 @@ sectors = {}
 local function piedrasNuevas()
     mapa = {}
     for i = 1, 6 do
-        mapa[i] = {tag=410+i, floorheight=-48*FRACUNIT, floorpic="FNRIO"}
+        mapa[i] = {tag=410+i, floorheight=-48*FRACUNIT, floorpic="LWATER1"}
     end
-    barreras, ordenes = {}, {}
+    barreras, ordenes, animales = {}, {}, {}
 end
 sectors.iterate = function(_, previo)
     local i = previo and previo.tag - 409 or 1
@@ -72,7 +84,10 @@ local mo = {valid=true, x=0, y=0, floorz=0, subsector={sector={tag=401}}}
 consoleplayer = {mo=mo, pflags=0}
 gamemap = 103
 
-assert(load(src:sub(ini, fin-1), "RIO"))()
+-- En SRB2 la division es entera.
+local codigo = src:sub(ini, fin-1):gsub("leveltime/2", "leveltime//2")
+assert(load(codigo, "RIO"))()
+hooks.ThinkFrame()                       -- antes de cargar no hace nada
 
 local function suelo(x, y, piso)
     enSuelo, consoleplayer.pflags = true, 0
@@ -127,7 +142,7 @@ local function revisarPuente(listas)
     for i, piedra in ipairs(mapa) do
         local alto = i <= listas
         assert(piedra.floorheight == (alto and 0 or -48*FRACUNIT))
-        assert(piedra.floorpic == (alto and "FNPLANK" or "FNRIO"))
+        assert(piedra.floorpic == (alto and "WOODFLR4" or "LWATER1"))
     end
 
     local bloques = 0
@@ -138,12 +153,26 @@ local function revisarPuente(listas)
     assert(bloques == (listas < 6 and 3 or 0))
 end
 
+-- Cuantos animales de la orilla estan en el aire, y peces a la vista.
+local function celebran()
+    local saltan, peces = 0, 0
+    for _, animal in ipairs(animales) do
+        if animal.sprite == SPR_FL08 then
+            if animal.flags2 & MF2_DONTDRAW == 0 then peces = peces + 1 end
+        elseif animal.z > 0 then
+            saltan = saltan + 1
+        end
+    end
+    return saltan, peces
+end
+
 piedrasNuevas()
 hooks.MapLoad()
 pasto()
 assert(hud("SUBETE AL TAMBOR") and hud(dibujada:upper()))
 revisarPuente(0)
-assert(adornados == 16)
+assert(adornados == 2*26 + 1 and #animales == 2*(7 + 3) + 1)
+local saltan, peces = celebran() assert(saltan == 0 and peces == 0)
 
 -- Subir caminando o de un salto no cuenta como golpe.
 arriba()
@@ -172,6 +201,9 @@ assert(sonidos[2] == 1)
 local primera = dibujada
 responder(#silabas[primera] + 1)
 assert(hud("CASI! ESCUCHA:") and sonidos[3] == 0)
+pasto()                                  -- nadie reacciona a un error
+saltan, peces = celebran()
+assert(saltan == 0 and peces == 0)
 local antes = sonidos[1]
 for i = 1, 400 do campana() end
 assert(sonidos[1] - antes == #silabas[primera])
@@ -190,6 +222,9 @@ for ronda = 1, 40 do
 
         responder(#silabas[palabra])
         assert(hud("MUY BIEN!"))
+        pasto()
+        saltan, peces = celebran()
+        assert(saltan >= 10 and peces == 6)
 
         -- La palabra completa alcanza a verse antes de seguir.
         local completa = false
@@ -199,6 +234,8 @@ for ronda = 1, 40 do
                 or hud(table.concat(silabas[palabra], " - "))
         end
         assert(completa)
+        saltan = celebran()              -- despues vuelve la calma
+        assert(i == 6 or saltan == 0)
         revisarPuente(i)
     end
 
