@@ -20,6 +20,8 @@ function COM_AddCommand(nombre, fn) commands[nombre] = fn end
 function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
 local sonidos, ordenes = {}, {}
 fonoTeclasProduccion = {["1"]="1", ["2"]="2", KEYPAD1="1"}
+fonoIsla = {viaje = false}
+function fonoIsla.regreso() return fonoIsla.viaje and "MAPA4" or "MAPA0" end
 
 function S_StartSoundAtVolume(_, sonido)
     sonidos[sonido] = (sonidos[sonido] or 0) + 1
@@ -264,6 +266,15 @@ assert(hudcontiene("RECORD: 0:09.00"))
 leveltime = leveltime + 5*TICRATE
 assert(pulsar("2") == true)
 assert(#ordenes == 2 and ordenes[2] == "map MAPA0")
+
+-- Si vino desde la isla, vuelve a la isla.
+fonoIsla.viaje = true
+carreraDe(4)
+leveltime = leveltime + 5*TICRATE
+assert(hudcontiene("2 - VOLVER A LA ISLA"))
+assert(not hudcontiene("2 - VOLVER AL INICIO"))
+assert(pulsar("2") == true and ordenes[3] == "map MAPA4")
+fonoIsla.viaje = false
 print("OK celebracion, record y menu")
 
 empezar()
@@ -306,7 +317,7 @@ dibujos = {}
 hooks.HUD(v,p)
 assert(#dibujos == 0)
 assert(relojMotor)
-assert(pulsar("1") == nil and #ordenes == 2)
+assert(pulsar("1") == nil and #ordenes == 3)
 
 print("OK reinicio y aislamiento")
 
@@ -358,7 +369,8 @@ local finM = assert(src:find('COM_AddCommand("fonotiempo"', iniM, true))
 detectives = {menuSilabas=false, ordenRecorrido={"MA","PA","BA","ME"}}
 fonoTeclasProduccion = {
     ["1"]="1", ["2"]="2", ["3"]="3", ["4"]="4", ["5"]="5",
-    KEYPAD3="3", NUMPAD3="3"
+    KEYPAD3="3", NUMPAD3="3", KEYPAD4="4", NUMPAD4="4",
+    KEYPAD5="5", NUMPAD5="5"
 }
 consoleplayer = p
 fonoBienvenidaIniciada = false
@@ -384,11 +396,23 @@ for _,tecla in ipairs({"3","KEYPAD3","NUMPAD3"}) do
     assert(orden == "map MAPA2" and total == 1)
 end
 
--- Dentro de Detectives, el 3 sigue siendo BA.
+for _,tecla in ipairs({"4","KEYPAD4","NUMPAD4"}) do
+    local orden,total = elegir({tecla,tecla})
+    assert(orden == "map MAPA3" and total == 1)
+end
+
+-- Dentro de Detectives, el 3 sigue siendo BA y el 4 sigue siendo ME.
 assert(elegir({"2","3"}) == "map MAPA1")
 assert(detectives.silabaElegida == "BA")
+assert(elegir({"2","4"}) == "map MAPA1")
+assert(detectives.silabaElegida == "ME")
 assert(select(2, elegir({"2"})) == 0 and detectives.menuSilabas)
-assert(select(2, elegir({"4"})) == 0)
+
+for _,tecla in ipairs({"5","KEYPAD5","NUMPAD5"}) do
+    local orden,total = elegir({tecla,tecla})
+    assert(orden == "map MAPA4" and total == 1)
+end
+assert(elegir({"2","5"}) == "map MAPA1")
 print("OK menu principal")
 
 -- Premios: la carrera se ofrece al terminar cada actividad.
@@ -419,6 +443,17 @@ local function premio(tecla, fase)
     local usada = pulsar(tecla)
     return usada, table.concat(llamadas, ","), ordenes[1]
 end
+
+-- La meta no puede cambiar de mapa sola mientras se elige el premio.
+SSF_EXIT, fonoMapaAventura = 4, {sectorMeta=160}
+local meta, otro = {tag=160, specialflags=5}, {tag=150, specialflags=4}
+sectors = {iterate=function(_, previo)
+    if previo == nil then return meta end
+    if previo == meta then return otro end
+end}
+gamemap = 100
+hooks.MapLoad()
+assert(meta.specialflags == 1 and otro.specialflags == 4)
 
 local usada, hizo, orden = premio("2")
 assert(usada and hizo == "resumen" and orden == "map MAPA2")

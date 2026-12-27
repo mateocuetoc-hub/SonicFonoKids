@@ -55,9 +55,17 @@ local fonoComandosMA = {
     fononivel1 = true, fononivel1auto = true, fononivel1seq = true
 }
 
--- MAPA2 (carreras) y MAPA3 (silabas) no usan la aventura clasica.
+-- MAPA2 (carreras), MAPA3 (silabas) y MAPA4 (isla) no usan la
+-- aventura clasica.
 local function fonoMapaAparte()
-    return gamemap == 102 or gamemap == 103
+    return gamemap >= 102 and gamemap <= 104
+end
+
+-- Recuerda si el nino salio desde la isla, para llevarlo de vuelta.
+local fonoIsla = {mapa = 104, viaje = false, origen = nil}
+
+function fonoIsla.regreso()
+    return fonoIsla.viaje and "MAPA4" or "MAPA0"
 end
 
 local function fonoRegistrarComando(nombre, accion)
@@ -3459,9 +3467,11 @@ addHook("HUD", function(v, player)
     end
     v.drawString(160, 44, "SONIC FONOKIDS", V_YELLOWMAP, "center")
     v.drawString(160, 68, "APRENDE, EXPLORA Y JUEGA", 0, "thin-center")
-    v.drawString(160, 90, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 110, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
-    v.drawString(160, 130, "3: CIRCUITO DE CARRERAS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 84, "1 / ENTER: AVENTURA CLASICA", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 98, "2: DETECTIVES DE SONIDOS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 112, "3: CIRCUITO DE CARRERAS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 126, "4: EL RIO DE LAS SILABAS", V_YELLOWMAP, "thin-center")
+    v.drawString(160, 140, "5: ISLA FONOKIDS", V_YELLOWMAP, "thin-center")
     v.drawString(160, 156, "REGISTRO ORAL: ADULTO CON TECLAS 1-5", 0, "small-center")
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
@@ -3817,9 +3827,6 @@ local function fonoPrepararMeta(player)
     fonoLimpiarMuroMeta()
     fonoFlujoSesion.fase = "meta_lista"
 
-    -- Dejamos configurada la salida antes de que Sonic alcance la meta.
-    G_SetCustomExitVars(fonoFlujoSesion.mapaJuego, 1)
-
     CONS_Printf(player, "Todas las actividades fueron completadas.")
     CONS_Printf(player, "Meta desbloqueada: avanza hasta el final del recorrido.")
 
@@ -3973,7 +3980,7 @@ local function fonoRegresarAlMapaEducativo(player, motivo)
     fonoFlujoSesion.reiniciarActividadesAlVolver = false
 
     CONS_Printf(destino, tostring(motivo or "Juego libre finalizado."))
-    CONS_Printf(destino, "Regresando al menu principal...")
+    CONS_Printf(destino, "Regresando...")
 
     if fonoFlujoSesion.origenPremio ~= "detectives"
     and #fonoFlujoSesion.resultados > 0 then
@@ -3984,7 +3991,7 @@ local function fonoRegresarAlMapaEducativo(player, motivo)
     detectives.recorrido = nil
     fonoBienvenidaIniciada = false
 
-    COM_BufInsertText(destino, "map MAPA0")
+    COM_BufInsertText(destino, "map " .. fonoIsla.regreso())
 end
 
 local revisarCierreActividadBaseAventura = revisarCierreActividad
@@ -4271,6 +4278,18 @@ do
             and fonoFlujoSesion.fase == "eligiendo_premio"
     end
 
+    -- La meta es una salida del motor: a los 3 segundos cambiaba de mapa
+    -- sola, sin esperar la eleccion. Desde aqui solo decide el menu.
+    addHook("MapLoad", function()
+        if gamemap ~= fonoFlujoSesion.mapaEducativo then return end
+
+        for sector in sectors.iterate do
+            if sector.tag == fonoMapaAventura.sectorMeta then
+                sector.specialflags = sector.specialflags & ~SSF_EXIT
+            end
+        end
+    end)
+
     addHook("PlayerCmd", function(player, cmd)
         if cmd == nil or not eligiendo() then return end
 
@@ -4302,7 +4321,8 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 130, 230, 22, 31)
-        v.drawString(160, 137, "3 - VOLVER AL INICIO",
+        v.drawString(160, 137, fonoIsla.viaje
+            and "3 - VOLVER A LA ISLA" or "3 - VOLVER AL INICIO",
             0, "thin-center")
     end, "game")
 
@@ -4467,9 +4487,13 @@ addHook("KeyDown", function(evento)
         return true
     end
 
-    if fonoTeclasProduccion[nombreTecla] == "3" then
+    -- Modalidades con mapa propio.
+    local mapas = {["3"] = "MAPA2", ["4"] = "MAPA3", ["5"] = "MAPA4"}
+    local mapa = mapas[fonoTeclasProduccion[nombreTecla]]
+
+    if mapa ~= nil then
         fonoBienvenidaIniciada = true
-        COM_BufInsertText(consoleplayer, "map MAPA2")
+        COM_BufInsertText(consoleplayer, "map " .. mapa)
         return true
     end
 
@@ -5625,7 +5649,8 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 123, 230, 22, 31)
-        v.drawString(160, 130, "2 - VOLVER AL INICIO",
+        v.drawString(160, 130, fonoIsla.viaje
+            and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
             0, "thin-center")
     end
 
@@ -5936,7 +5961,7 @@ do
         if opcion == "1" then
             COM_BufInsertText(consoleplayer, "map MAPA2")
         else
-            COM_BufInsertText(consoleplayer, "map MAPA0")
+            COM_BufInsertText(consoleplayer, "map " .. fonoIsla.regreso())
         end
 
         return true
@@ -6622,7 +6647,7 @@ do
         if opcion == "1" then
             COM_BufInsertText(consoleplayer, "map MAPA3")
         else
-            COM_BufInsertText(consoleplayer, "map MAPA0")
+            COM_BufInsertText(consoleplayer, "map " .. fonoIsla.regreso())
         end
 
         return true
@@ -6639,7 +6664,8 @@ do
                 V_YELLOWMAP, "thin-center")
 
             v.drawFill(45, 113, 230, 22, 31)
-            v.drawString(160, 120, "2 - VOLVER AL INICIO",
+            v.drawString(160, 120, fonoIsla.viaje
+                and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
                 0, "thin-center")
             return
         end
@@ -6756,3 +6782,207 @@ do
     end)
 end
 -- === FIN RIO DE LAS SILABAS ===
+
+-- === MAPA4: ISLA FONOKIDS ===
+-- La isla une las actividades. Cada portal lleva a un mapa y, al
+-- terminar, el nino vuelve frente al mismo portal.
+do
+    freeslot("SPR_FCRP", "S_FONO_CARPA", "MT_FONO_CARPA")
+
+    states[S_FONO_CARPA] = {
+        sprite = SPR_FCRP,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_CARPA
+    }
+
+    mobjinfo[MT_FONO_CARPA] = {
+        spawnstate = S_FONO_CARPA,
+        radius = 32*FRACUNIT,
+        height = 128*FRACUNIT,
+        flags = MF_NOGRAVITY
+    }
+
+    local ESPERA = TICRATE               -- un segundo quieto en el portal
+
+    -- tag: piso del portal en Tools/generar_mapa_isla.py.
+    -- x, y, angulo: donde aparece el nino al volver.
+    local portales = {
+        {tag = 542, gamemap = 103, mapa = "MAPA3",
+            nombre = "EL RIO DE LAS SILABAS",
+            x = 2304, y = 1280, angulo = ANGLE_180},
+        {tag = 552, gamemap = 102, mapa = "MAPA2",
+            nombre = "CIRCUITO DE CARRERAS",
+            x = 0, y = -2240, angulo = ANGLE_90},
+        {tag = 522, gamemap = 100, mapa = "MAPA0",
+            nombre = "AVENTURA CLASICA",
+            x = -2432, y = -1024, angulo = 0}
+    }
+
+    -- Tipo, x, y, desfase x, desfase y, escala.
+    local adornos = {
+        {MT_FONO_CAMPANA, 2944, 896, 48, 128, 2},
+        {MT_FONO_PALMERA, 2944, 1664, 72, 192, 1},
+        {MT_FONO_JARDINERA, 2304, 992, 48, 48, 1},
+        {MT_FONO_JARDINERA, 2304, 1568, 48, 48, 1},
+        {MT_FONO_ESTANTARTE, 128, 448, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
+        {MT_FONO_JARDINERA, -192, 416, 48, 48, 1},
+        {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
+        {MT_FONO_PALMERA, -416, 224, 72, 192, 1},
+        {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
+        {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
+        {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
+        {MT_FONO_JARDINERA, 608, 1056, 48, 48, 1},
+        {MT_FONO_JARDINERA, 1056, 608, 48, 48, 1},
+        {MT_FONO_PALMERA, 1728, 1664, 72, 192, 1},
+        {MT_FONO_PALMERA, 1728, 896, 72, 192, 1},
+        {MT_FONO_PALMERA, -2560, -2176, 72, 192, 1},
+        {MT_FONO_PALMERA, -3456, -1024, 72, 192, 1},
+        {MT_FONO_PALMERA, -3456, 1152, 72, 192, 1},
+        {MT_FONO_PALMERA, -1472, 2816, 72, 192, 1},
+        {MT_FONO_PALMERA, 1472, 2816, 72, 192, 1},
+        {MT_FONO_PALMERA, 3456, -1152, 72, 192, 1},
+        {MT_FONO_PALMERA, 1088, -2944, 72, 192, 1},
+        {MT_FONO_PALMERA, -1088, -2944, 72, 192, 1},
+        {MT_FONO_TROFEO, -384, -2752, 48, 96, 2},
+        {MT_FONO_ESTANTARTE, 384, -2752, 48, 128, 2},
+        {MT_FONO_ESTANTARTE, 256, -2304, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, -256, -2304, 48, 128, 1},
+        {MT_FONO_JARDINERA, 256, -1984, 48, 48, 1},
+        {MT_FONO_JARDINERA, -256, -1984, 48, 48, 1},
+        {MT_FONO_PALMERA, 704, -1408, 72, 192, 1},
+        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1},
+        {MT_FONO_CARPA, -2944, -512, 64, 128, 3},
+        {MT_FONO_CARPA, -2944, -1536, 64, 128, 3},
+        {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
+        {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
+        {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
+        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1}
+    }
+
+    local isla = {espera = 0}
+
+    local function portalDe(campo, valor)
+        for _, portal in ipairs(portales) do
+            if portal[campo] == valor then return portal end
+        end
+        return nil
+    end
+
+    addHook("MapLoad", function()
+        isla = {espera = 0}
+
+        -- Desde el portal, la aventura parte sola y sin mostrar el menu.
+        -- Por cualquier otro camino, en el menu termina el viaje.
+        if gamemap == fonoFlujoSesion.mapaEducativo then
+            if fonoIsla.directo == true then
+                fonoBienvenidaIniciada = true
+                isla.partir = true
+            else
+                fonoIsla.viaje = false
+                fonoIsla.origen = nil
+            end
+        end
+        fonoIsla.directo = false
+
+        if gamemap ~= fonoIsla.mapa then return end
+
+        isla.llegada = portalDe("gamemap", fonoIsla.origen)
+        fonoIsla.viaje = false
+        fonoIsla.origen = nil
+
+        for _, dato in ipairs(adornos) do
+            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
+                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+
+            if objeto ~= nil and objeto.valid then
+                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
+                objeto.spritexoffset = dato[4]*FRACUNIT
+                objeto.spriteyoffset = dato[5]*FRACUNIT
+                objeto.scale = dato[6]*FRACUNIT
+            end
+        end
+    end)
+
+    -- Deja al nino frente al portal por el que salio.
+    local function ubicar(player)
+        local lugar = isla.llegada
+        isla.llegada = nil
+
+        local x, y = lugar.x*FRACUNIT, lugar.y*FRACUNIT
+        local suelo = R_PointInSubsector(x, y).sector.floorheight
+
+        P_SetOrigin(player.mo, x, y, suelo)
+        player.mo.angle = lugar.angulo
+        player.drawangle = lugar.angulo
+    end
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= fonoIsla.mapa and isla.partir ~= true then return end
+
+        local player = consoleplayer
+        if player == nil or player.mo == nil
+        or player.mo.valid ~= true then
+            return
+        end
+
+        if isla.partir == true then
+            isla.partir = false
+            COM_BufInsertText(player, "fonoaventura Demo_001 no_registrada")
+            return
+        end
+
+        if isla.llegada ~= nil then ubicar(player) end
+        if isla.saliendo == true then return end
+
+        local portal = portalDe("tag", player.mo.subsector.sector.tag)
+
+        -- Pasar corriendo no cuenta: hay que quedarse un segundo.
+        if portal == nil or not P_IsObjectOnGround(player.mo) then
+            isla.espera = 0
+            isla.portal = nil
+            return
+        end
+
+        if isla.espera == 0 then
+            S_StartSoundAtVolume(nil, sfx_fndrum, 200, player)
+        end
+
+        isla.portal = portal
+        isla.espera = isla.espera + 1
+        if isla.espera < ESPERA then return end
+
+        isla.saliendo = true
+        fonoIsla.viaje = true
+        fonoIsla.origen = portal.gamemap
+        fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
+        S_StartSoundAtVolume(nil, sfx_fnbell, 200, player)
+        COM_BufInsertText(player, "map " .. portal.mapa)
+    end)
+
+    addHook("HUD", function(v, player)
+        if gamemap ~= fonoIsla.mapa or player == nil
+        or menuactive == true or isla.portal == nil then
+            return
+        end
+
+        v.drawString(160, 150, isla.portal.nombre,
+            V_YELLOWMAP|V_SNAPTOBOTTOM, "center")
+
+        -- Barra que se llena mientras espera.
+        v.drawFill(100, 166, 120, 12, 31|V_SNAPTOBOTTOM)
+        v.drawFill(102, 168, 116*isla.espera/ESPERA, 8, 73|V_SNAPTOBOTTOM)
+    end, "game")
+
+    -- Comandos para el adulto: sirven en medio de cualquier actividad.
+    COM_AddCommand("fonoisla", function(player)
+        fonoIsla.origen = gamemap
+        COM_BufInsertText(player, "map MAPA4")
+    end)
+
+    COM_AddCommand("fonomenu", function(player)
+        COM_BufInsertText(player, "map MAPA0")
+    end)
+end
+-- === FIN ISLA FONOKIDS ===

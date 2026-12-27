@@ -1,0 +1,133 @@
+-- Simula los portales de la isla (MAPA4) con Lua 5.3/5.4.
+local archivo = assert(io.open("Lua/main.lua", "r"))
+local src = archivo:read("*a")
+archivo:close()
+
+local function trozo(desde, hasta)
+    local ini = assert(src:find(desde, 1, true), desde)
+    local fin = assert(src:find(hasta, ini, true), hasta)
+    return src:sub(ini, fin-1)
+end
+
+FRACUNIT, TICRATE, ONFLOORZ = 65536, 35, -1
+RF_ABSOLUTEOFFSETS, ANGLE_90, ANGLE_180 = 1, 90, 180
+V_YELLOWMAP, V_SNAPTOBOTTOM = 0, 0
+MT_FONO_CAMPANA, MT_FONO_PALMERA = 1, 2
+MT_FONO_JARDINERA, MT_FONO_ESTANTARTE, MT_FONO_TROFEO = 3, 4, 5
+sfx_fndrum, sfx_fnbell = 1, 2
+fonoFlujoSesion = {mapaEducativo = 100}
+
+MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
+A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
+states, mobjinfo = {}, {}
+function freeslot() end
+
+local hooks, comandos, ordenes, enSuelo, creados = {}, {}, {}, true, 0
+function addHook(nombre, f) hooks[nombre] = f end
+function COM_AddCommand(nombre, f) comandos[nombre] = f end
+function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
+function P_IsObjectOnGround() return enSuelo end
+function S_StartSoundAtVolume(_, sonido) assert(sonido) end
+function R_PointInSubsector() return {sector = {floorheight = 104*FRACUNIT}} end
+function P_SetOrigin(mo, x, y, z) mo.x, mo.y, mo.z = x, y, z end
+function P_SpawnMobj(_, _, _, tipo)
+    assert(tipo)
+    creados = creados + 1
+    return {valid = true, renderflags = 0}
+end
+
+-- fonoIsla se declara al principio de main.lua; el resto, al final.
+local codigo = trozo("local function fonoMapaAparte", "local function fonoRegistrarComando")
+    .. trozo("-- === MAPA4: ISLA FONOKIDS ===", "-- === FIN ISLA FONOKIDS ===")
+    .. "\nreturn fonoIsla, fonoMapaAparte"
+local fonoIsla, fonoMapaAparte = assert(load(codigo, "ISLA"))()
+
+local mo = {valid = true, subsector = {sector = {tag = 510}}}
+consoleplayer = {mo = mo}
+
+local function cargar(mapa)
+    gamemap = mapa
+    mo.x, mo.y, mo.subsector.sector.tag, enSuelo = 0, 0, 510, true
+    hooks.MapLoad()
+    hooks.ThinkFrame()
+end
+local function tics(cuantos, tag)
+    mo.subsector.sector.tag = tag
+    for i = 1, cuantos do hooks.ThinkFrame() end
+end
+local function hud()
+    local textos = {}
+    hooks.HUD({drawFill = function(_, _, ancho) assert(ancho <= 120) end,
+        drawString = function(_, _, t) textos[#textos+1] = t end}, consoleplayer)
+    return textos[1]
+end
+local function ultima() return ordenes[#ordenes] end
+
+-- Solo los mapas aparte se saltan la aventura clasica.
+for mapa, aparte in pairs({[1]=false, [100]=false, [101]=false,
+    [102]=true, [103]=true, [104]=true, [105]=false}) do
+    gamemap = mapa
+    assert(fonoMapaAparte() == aparte)
+end
+
+-- Desde el menu se llega a la plaza.
+cargar(100)
+cargar(104)
+assert(mo.x == 0 and creados == 38 and hud() == nil)
+
+-- Pasar corriendo o saltando por el portal no hace nada.
+tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
+tics(5, 540) assert(hud() == nil)
+tics(34, 542) assert(#ordenes == 0)
+enSuelo = false tics(3, 542)
+enSuelo = true tics(34, 542) assert(#ordenes == 0)
+
+-- Quedarse un segundo si, y una sola vez.
+tics(1, 542) assert(ultima() == "map MAPA3" and #ordenes == 1)
+tics(50, 542) assert(#ordenes == 1)
+
+-- Al terminar vuelve frente al portal, tambien si repitio el rio.
+cargar(103) assert(fonoIsla.regreso() == "MAPA4")
+cargar(103) assert(fonoIsla.regreso() == "MAPA4")
+cargar(104)
+assert(mo.x == 2304*FRACUNIT and mo.z == 104*FRACUNIT and mo.angle == 180)
+mo.x = 5 tics(3, 540) assert(mo.x == 5)
+
+-- El portal del Circuito funciona igual y recuerda su propio lugar.
+tics(35, 552) assert(ultima() == "map MAPA2" and #ordenes == 2)
+cargar(102) assert(fonoIsla.regreso() == "MAPA4")
+cargar(104)
+assert(mo.x == 0 and mo.y == -2240*FRACUNIT and mo.angle == 90)
+
+-- La Feria parte la aventura sola, una vez y sin menu.
+fonoBienvenidaIniciada = false
+local antes = #ordenes
+tics(35, 522) assert(ultima() == "map MAPA0")
+cargar(100) tics(5, 510)
+assert(fonoBienvenidaIniciada and #ordenes == antes + 2)
+assert(ultima() == "fonoaventura Demo_001 no_registrada")
+-- El viaje sobrevive al juego libre y a la carrera de premio.
+cargar(1) cargar(102) assert(fonoIsla.regreso() == "MAPA4")
+cargar(104) assert(mo.x == -2432*FRACUNIT)
+-- Abrir despues el menu no la parte de nuevo.
+antes = #ordenes
+cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
+cargar(104)
+
+-- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
+tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
+cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
+
+-- Comandos del adulto.
+comandos.fonoisla(consoleplayer) assert(ultima() == "map MAPA4")
+cargar(104) assert(mo.x == 2304*FRACUNIT)
+cargar(101) comandos.fonoisla(consoleplayer)
+cargar(104) assert(mo.x == 0)
+comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
+
+-- El menu y el final del rio usan la isla.
+assert(src:find('["5"] = "MAPA4"', 1, true))
+assert(src:find('"5: ISLA FONOKIDS"', 1, true))
+local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")
+assert(finales == 3)                     -- rio, circuito y aventura
+print("Isla: portal, regreso y comandos correctos.")

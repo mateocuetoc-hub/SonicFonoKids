@@ -66,7 +66,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(count, 9)
             self.assertEqual({n for n in package.namelist() if n.startswith('Maps/') and n.endswith('.wad')},
                              {'Maps/MAPA0.wad', 'Maps/MAPA1.wad', 'Maps/MAPA2.wad',
-                              'Maps/MAPA3.wad'})
+                              'Maps/MAPA3.wad', 'Maps/MAPA4.wad'})
             race_soc = package.read('SOC/mapa2.soc')
             self.assertEqual(race_soc, (self.repo / 'SOC/mapa2.soc').read_bytes())
             self.assertIn(b'LEVEL A2\n', race_soc)
@@ -99,6 +99,7 @@ class PackageTests(unittest.TestCase):
         failures = {
             'Maps/MAPA2.wad': b'invalid-wad',
             'Maps/MAPA3.wad': b'invalid-wad',
+            'Maps/MAPA4.wad': b'invalid-wad',
             'Tools/generar_mapa_carreras.py': b'raise SystemExit(1)\n',
             'SOC/mapa2.soc': b'',
             'Flats/FNGRASS.png': b'invalid-texture',

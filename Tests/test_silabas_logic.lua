@@ -23,6 +23,8 @@ SKINCOLOR_RED, SKINCOLOR_YELLOW, SKINCOLOR_GREEN = 1, 2, 3
 SKINCOLOR_CYAN, SKINCOLOR_MAGENTA, SKINCOLOR_ORANGE = 4, 5, 6
 states, mobjinfo = {}, {}
 fonoTeclasProduccion = {["1"]="1", ["2"]="2", ["3"]="3"}
+fonoIsla = {viaje = false}
+function fonoIsla.regreso() return fonoIsla.viaje and "MAPA4" or "MAPA0" end
 leveltime = 0
 
 local hooks, enSuelo, dibujada, chispas, adornados = {}, true, nil, 0, 0
@@ -225,7 +227,10 @@ for ronda = 1, 40 do
     for t = 1, 100 do suelo(0, 1024, 24) end
     assert(chispas == 16*17)
     chispas = 0
-    assert(hud("1 - JUGAR DE NUEVO") and hud("2 - VOLVER AL INICIO"))
+    -- Si vino desde la isla, vuelve a la isla.
+    fonoIsla.viaje = ronda % 4 == 1
+    assert(hud("1 - JUGAR DE NUEVO") and hud(fonoIsla.viaje
+        and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO"))
 
     local quieto = {forwardmove=50, sidemove=50, buttons=BT_JUMP}
     hooks.PlayerCmd(consoleplayer, quieto)
@@ -235,7 +240,8 @@ for ronda = 1, 40 do
     assert(hooks.KeyDown({name="3"}) == nil)
     assert(hooks.KeyDown({name=tecla}) and hooks.KeyDown({name=tecla}))
     assert(#ordenes == 1)
-    assert(ordenes[1] == (tecla == "1" and "map MAPA3" or "map MAPA0"))
+    assert(ordenes[1] == (tecla == "1" and "map MAPA3"
+        or fonoIsla.viaje and "map MAPA4" or "map MAPA0"))
 
     piedrasNuevas()
     hooks.MapLoad()
