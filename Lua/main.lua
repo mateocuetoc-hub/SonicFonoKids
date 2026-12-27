@@ -5036,43 +5036,6 @@ mobjinfo[MT_FONO_ESTANTARTE] = {
     flags = MF_NOGRAVITY
 }
 
-addHook("MapLoad", function()
-
-    if gamemap ~= 101 then return end
-
-    for sector in sectors.iterate do
-
-        if sector.tag == 213 then
-
-            for _, x in ipairs({-240, 240}) do
-
-                local bandera = P_SpawnMobj(
-                    x*FRACUNIT,
-                    2080*FRACUNIT,
-                    sector.floorheight,
-                    MT_FONO_ESTANTARTE
-                )
-
-                if bandera ~= nil and bandera.valid then
-                    bandera.renderflags = RF_ABSOLUTEOFFSETS
-                    bandera.spritexoffset = 48*FRACUNIT
-                    bandera.spriteyoffset = 128*FRACUNIT
-                    bandera.scale = FRACUNIT
-                    bandera.tics = -1
-                end
-
-            end
-
-            print("Estandartes de celebracion creados.")
-            break
-
-        end
-
-    end
-
-end)
-
-
 -- =========================================
 -- HUD_CONFETI_DETECTIVES
 -- =========================================
@@ -5181,55 +5144,40 @@ mobjinfo[MT_FONO_JARDINERA] = {
 }
 
 addHook("MapLoad", function()
-
     if gamemap ~= 101 then return end
 
-    for sector in sectors.iterate do
+    -- Tipo, x, y. Cada adorno se repite en los cuatro lados: asi los
+    -- cuatro dibujos se ven igual de llamativos y ninguno da pistas.
+    for _, dato in ipairs({
+        {MT_BSZCLUSTER_CYAN, 330, 330}, {MT_BERRYBUSH, 100, 340},
+        {MT_BSZCLUSTER_CYAN, 330, 170},
+        {MT_GFZTREE, 1080, 1080}, {MT_GFZBERRYTREE, 1080, 480},
+        {MT_GFZCHERRYTREE, 480, 1080}, {MT_BLUEBERRYBUSH, 1080, 300},
+        {MT_BSZTULIP_YELLOW, 460, 460}, {MT_BSZTULIP_RED, 460, 620},
+        {MT_BSZTULIP_RED, 620, 460}, {MT_BSZTULIP_PURPLE, 460, 780},
+        {MT_BSZTULIP_PURPLE, 780, 460}
+    }) do
+        for lado = 0, 3 do
+            local objeto = P_SpawnMobj(
+                dato[2]*(lado < 2 and 1 or -1)*FRACUNIT,
+                dato[3]*(lado % 2 == 0 and 1 or -1)*FRACUNIT, 0, dato[1])
 
-        if sector.tag == 205 then
-
-            local function decorar(x, y, tipo, ancho, alto)
-
-                local objeto = P_SpawnMobj(
-                    x*FRACUNIT,
-                    y*FRACUNIT,
-                    sector.floorheight,
-                    tipo
-                )
-
-                if objeto ~= nil and objeto.valid then
-                    objeto.renderflags = RF_ABSOLUTEOFFSETS
-                    objeto.spritexoffset = ancho*FRACUNIT
-                    objeto.spriteyoffset = alto*FRACUNIT
-                    objeto.scale = FRACUNIT
-                    objeto.tics = -1
-                end
-
-            end
-
-            for _, lado in ipairs({-1,1}) do
-                for _, y in ipairs({-280,280}) do
-
-                    decorar(
-                        lado*280,y,
-                        MT_FONO_PALMERA,72,192
-                    )
-
-                    decorar(
-                        lado*150,y,
-                        MT_FONO_JARDINERA,48,48
-                    )
-
-                end
-            end
-
-            print("Parque de Detectives decorado.")
-            break
-
+            objeto.flags = objeto.flags & ~MF_SOLID
         end
-
     end
 
+    -- La plaza final, a ambos lados del escenario.
+    for _, dato in ipairs({
+        {MT_GFZCHERRYTREE, 320, 1660}, {MT_BERRYBUSH, 330, 1860},
+        {MT_BSZTALLFLOWER_YELLOW, 240, 2080}
+    }) do
+        for lado = -1, 1, 2 do
+            local objeto = P_SpawnMobj(dato[2]*lado*FRACUNIT,
+                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+
+            objeto.flags = objeto.flags & ~MF_SOLID
+        end
+    end
 end)
 
 -- =========================================

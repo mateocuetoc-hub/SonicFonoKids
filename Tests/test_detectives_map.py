@@ -1,6 +1,8 @@
 """Static binary-map tests. These do not replace a live SRB2 playtest."""
 import collections
 import importlib.util
+import math
+import re
 import struct
 import sys
 import unittest
@@ -120,6 +122,26 @@ class MapTests(unittest.TestCase):
         self.assertEqual(zones,
             {200:2,201:3,202:3,203:3,204:3,211:4})
 
+    def test_adornos_no_tapan_los_dibujos(self):
+        """Desde la salida y la plaza se ven los cuatro dibujos."""
+        lua = (ROOT / "Lua/main.lua").read_text()
+        parque = lua.split("-- DECORACION_PARQUE_DETECTIVES", 1)[1]
+        lista = parque.split("in ipairs({\n", 1)[1].split("    }) do", 1)[0]
+        altos = [(int(x), int(y)) for x, y in re.findall(
+            r"\{MT_\w+(?:TREE|BUSH), (\d+), (\d+)\}", lista)]
+        self.assertEqual(len(altos), 5)
+        for ox, oy in ((0, -768), (0, 0)):
+            for dx in (-768, 768):
+                for dy in (-768, 768):
+                    largo = math.hypot(dx-ox, dy-oy)
+                    ux, uy = (dx-ox)/largo, (dy-oy)/largo
+                    for x, y in altos:
+                        for px, py in ((x, y), (x, -y), (-x, y), (-x, -y)):
+                            avance = (px-ox)*ux + (py-oy)*uy
+                            lado = abs((px-ox)*uy - (py-oy)*ux)
+                            if 0 < avance < largo:
+                                self.assertGreater(lado, 80, (px, py))
+
     def test_segs_and_closed_clockwise_subsectors(self):
         self.assertEqual(len(self.ss),len(self.sectors))
         self.assertEqual(len(self.nodes),len(self.ss)-1)
@@ -185,22 +207,23 @@ class MapTests(unittest.TestCase):
         self.assertEqual(self.reachable(True),set(self.tags))
 
     def test_plaza_floor(self):
-        self.assertEqual(self.sectors[self.tags[205]][2], b"FNPAVE\0\0")
+        self.assertEqual(self.sectors[self.tags[205]][2], b"GFZFLR15")
         for tag in (201, 202, 203, 204):
-            self.assertEqual(self.sectors[self.tags[tag]][2], b"FNCOURT\0")
+            self.assertEqual(self.sectors[self.tags[tag]][2], b"GFZFLR10")
 
     def test_connecting_paths(self):
         for tag in (206,207,208):
-            self.assertEqual(self.sectors[self.tags[tag]][2], b"FNPATH\0\0")
+            self.assertEqual(self.sectors[self.tags[tag]][2], b"JNGFLR16")
 
     def test_wall_style(self):
         for line in self.lines:
             front = self.sides[line[5]]
             if line[6] == 0xffff:
-                self.assertEqual(front[4], b"FNWALL\0\0")
+                self.assertEqual(front[4], b"WOODLEAF")
             else:
-                self.assertEqual(front[2:4], (b"FNWALL\0\0",)*2)
-                self.assertEqual(self.sides[line[6]][2:4], (b"FNWALL\0\0",)*2)
+                self.assertEqual(front[2:4], (b"WOODWLL3", b"GFZBLOCK"))
+                self.assertEqual(self.sides[line[6]][2:4],
+                                 (b"WOODWLL3", b"GFZBLOCK"))
 
     def test_celebration_stage(self):
         for tag, floor in [(211, 0), (212, 16), (213, 32)]:
