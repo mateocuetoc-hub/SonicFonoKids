@@ -5639,7 +5639,8 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 123, 230, 22, 31)
-        v.drawString(160, 130, "2 - VOLVER AL INICIO",
+        v.drawString(160, 130, fonoIsla.viaje
+            and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
             0, "thin-center")
     end
 
@@ -5950,7 +5951,7 @@ do
         if opcion == "1" then
             COM_BufInsertText(consoleplayer, "map MAPA2")
         else
-            COM_BufInsertText(consoleplayer, "map MAPA0")
+            COM_BufInsertText(consoleplayer, "map " .. fonoIsla.regreso())
         end
 
         return true
@@ -6783,7 +6784,10 @@ do
     local portales = {
         {tag = 542, gamemap = 103, mapa = "MAPA3",
             nombre = "EL RIO DE LAS SILABAS",
-            x = 2304, y = 1280, angulo = ANGLE_180}
+            x = 2304, y = 1280, angulo = ANGLE_180},
+        {tag = 552, gamemap = 102, mapa = "MAPA2",
+            nombre = "CIRCUITO DE CARRERAS",
+            x = 0, y = -2240, angulo = ANGLE_90}
     }
 
     -- Tipo, x, y, desfase x, desfase y, escala.
@@ -6811,7 +6815,15 @@ do
         {MT_FONO_PALMERA, 1472, 2816, 72, 192, 1},
         {MT_FONO_PALMERA, 3456, -1152, 72, 192, 1},
         {MT_FONO_PALMERA, 1088, -2944, 72, 192, 1},
-        {MT_FONO_PALMERA, -1088, -2944, 72, 192, 1}
+        {MT_FONO_PALMERA, -1088, -2944, 72, 192, 1},
+        {MT_FONO_TROFEO, -384, -2752, 48, 96, 2},
+        {MT_FONO_ESTANTARTE, 384, -2752, 48, 128, 2},
+        {MT_FONO_ESTANTARTE, 256, -2304, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, -256, -2304, 48, 128, 1},
+        {MT_FONO_JARDINERA, 256, -1984, 48, 48, 1},
+        {MT_FONO_JARDINERA, -256, -1984, 48, 48, 1},
+        {MT_FONO_PALMERA, 704, -1408, 72, 192, 1},
+        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1}
     }
 
     local isla = {espera = 0}

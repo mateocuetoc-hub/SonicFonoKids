@@ -10,10 +10,10 @@ local function trozo(desde, hasta)
 end
 
 FRACUNIT, TICRATE, ONFLOORZ = 65536, 35, -1
-RF_ABSOLUTEOFFSETS, ANGLE_180 = 1, 180
+RF_ABSOLUTEOFFSETS, ANGLE_90, ANGLE_180 = 1, 90, 180
 V_YELLOWMAP, V_SNAPTOBOTTOM = 0, 0
 MT_FONO_CAMPANA, MT_FONO_PALMERA = 1, 2
-MT_FONO_JARDINERA, MT_FONO_ESTANTARTE = 3, 4
+MT_FONO_JARDINERA, MT_FONO_ESTANTARTE, MT_FONO_TROFEO = 3, 4, 5
 sfx_fndrum, sfx_fnbell = 1, 2
 fonoFlujoSesion = {mapaEducativo = 100}
 
@@ -68,7 +68,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 24 and hud() == nil)
+assert(mo.x == 0 and creados == 32 and hud() == nil)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
@@ -88,6 +88,12 @@ cargar(104)
 assert(mo.x == 2304*FRACUNIT and mo.z == 104*FRACUNIT and mo.angle == 180)
 mo.x = 5 tics(3, 540) assert(mo.x == 5)
 
+-- El portal del Circuito funciona igual y recuerda su propio lugar.
+tics(35, 552) assert(ultima() == "map MAPA2" and #ordenes == 2)
+cargar(102) assert(fonoIsla.regreso() == "MAPA4")
+cargar(104)
+assert(mo.x == 0 and mo.y == -2240*FRACUNIT and mo.angle == 90)
+
 -- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
 tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
 cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
@@ -102,5 +108,6 @@ comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 -- El menu y el final del rio usan la isla.
 assert(src:find('["5"] = "MAPA4"', 1, true))
 assert(src:find('"5: ISLA FONOKIDS"', 1, true))
-assert(src:find('"map " .. fonoIsla.regreso()', 1, true))
+local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")
+assert(finales == 2)                     -- rio y circuito
 print("Isla: portal, regreso y comandos correctos.")

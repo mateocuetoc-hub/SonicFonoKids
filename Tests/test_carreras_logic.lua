@@ -20,6 +20,8 @@ function COM_AddCommand(nombre, fn) commands[nombre] = fn end
 function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
 local sonidos, ordenes = {}, {}
 fonoTeclasProduccion = {["1"]="1", ["2"]="2", KEYPAD1="1"}
+fonoIsla = {viaje = false}
+function fonoIsla.regreso() return fonoIsla.viaje and "MAPA4" or "MAPA0" end
 
 function S_StartSoundAtVolume(_, sonido)
     sonidos[sonido] = (sonidos[sonido] or 0) + 1
@@ -264,6 +266,15 @@ assert(hudcontiene("RECORD: 0:09.00"))
 leveltime = leveltime + 5*TICRATE
 assert(pulsar("2") == true)
 assert(#ordenes == 2 and ordenes[2] == "map MAPA0")
+
+-- Si vino desde la isla, vuelve a la isla.
+fonoIsla.viaje = true
+carreraDe(4)
+leveltime = leveltime + 5*TICRATE
+assert(hudcontiene("2 - VOLVER A LA ISLA"))
+assert(not hudcontiene("2 - VOLVER AL INICIO"))
+assert(pulsar("2") == true and ordenes[3] == "map MAPA4")
+fonoIsla.viaje = false
 print("OK celebracion, record y menu")
 
 empezar()
@@ -306,7 +317,7 @@ dibujos = {}
 hooks.HUD(v,p)
 assert(#dibujos == 0)
 assert(relojMotor)
-assert(pulsar("1") == nil and #ordenes == 2)
+assert(pulsar("1") == nil and #ordenes == 3)
 
 print("OK reinicio y aislamiento")
 

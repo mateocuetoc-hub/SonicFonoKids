@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Texturas originales de la isla (MAPA4): camino calipso y arco del portal."""
+"""Texturas originales de la isla (MAPA4): caminos y arcos de los portales."""
 import argparse
 import math
 from pathlib import Path
@@ -11,19 +11,19 @@ from generar_texturas_carreras import png, ruido, tono
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def camino(x, y):
-    """Baldosas calipso de 32, trabadas como ladrillos."""
+def camino(x, y, color):
+    """Baldosas de color de 32, trabadas como ladrillos."""
     fila = y // 32
     u, v = (x + 16*(fila % 2)) % 32, y % 32
     if u < 5 or v < 5:                  # juntas crema: que no parezca agua
         return tono(CREMA, ruido(x//2, y//2) % 13 - 10)
     brillo = 24 if u < 8 or v < 8 else 0
     otra = ((x + 16*(fila % 2)) // 32 + fila) % 2
-    return tono(CALIPSO, brillo - 18*otra)
+    return tono(color, brillo - 18*otra)
 
 
-def arco(x, y):
-    """Arco de madera pintada con olas; el centro queda abierto."""
+def arco(x, y, colores, ancho):
+    """Arco de madera pintada con franjas; el centro queda abierto."""
     dx, dy = x-127.5, y-140
     radio = math.hypot(dx, dy) if dy < 0 else abs(dx)
     if radio < 96 or y < 8:
@@ -36,15 +36,21 @@ def arco(x, y):
         return (*DORADO, 255)
     # Franjas de color alrededor del arco.
     largo = math.atan2(-dy, dx)*112 if dy < 0 else dy
-    colores = (CALIPSO, BLANCO, AZUL, BLANCO, ROJO, CREMA)
-    return (*tono(colores[int((largo+600) // 22) % 6],
+    franja = int((largo+600) // ancho)
+    if len(colores) == 2:               # dos filas, como bandera de meta
+        franja += radio > 111
+    return (*tono(colores[franja % len(colores)],
                   ruido(x//3, y//3) % 13 - 6), 255)
 
 
 def texturas():
     return {
-        "Flats/FNCALIP.png": png(64, camino),
-        "Textures/FNARCO.png": png_transparente(256, 256, arco),
+        "Flats/FNCALIP.png": png(64, lambda x, y: camino(x, y, CALIPSO)),
+        "Flats/FNDORAD.png": png(64, lambda x, y: camino(x, y, DORADO)),
+        "Textures/FNARCO.png": png_transparente(256, 256, lambda x, y: arco(
+            x, y, (CALIPSO, BLANCO, AZUL, BLANCO, ROJO, CREMA), 22)),
+        "Textures/FNARCOC.png": png_transparente(256, 256, lambda x, y: arco(
+            x, y, (BLANCO, (53, 61, 58)), 12)),
     }
 
 

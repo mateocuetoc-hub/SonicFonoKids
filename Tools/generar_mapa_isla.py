@@ -17,7 +17,7 @@ X0, Y0, X1, Y1 = -5120, -4608, 5120, 4608
 TECHO, MAR, HONDO = 2048, -24, 24
 
 # Tags que leen Lua/main.lua y las pruebas.
-TIERRA, PLAZA, RIO, PUENTE, PORTAL_RIO = 500, 510, 540, 541, 542
+TIERRA, PLAZA, RIO, PUENTE, CIRCUITO = 500, 510, 540, 541, 550
 PILAR, AGUA, BORDE = 580, 590, 599
 
 COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
@@ -33,19 +33,43 @@ RELIEVE = [
     (-2560, 1280, 120, 512, 1280),      # aqui ira el Bosque
     (-1280, -768, 104, 0, 768),
     (1280, -1280, 112, 0, 768),
-    (256, -1536, 96, 0, 512),
+    (0, -2560, 24, 640, 1408),          # El Circuito
+    (384, -1408, 112, 0, 640),          # loma del camino dorado
     (2560, 1280, 104, 704, 1408),       # El Rio
     (1024, 1024, 112, 0, 512),          # loma del camino calipso
     (0, 0, 48, 512, 768),               # la plaza
 ]
 
-CAMINO_RIO = [(256, 256), (1280, 1280), (3072, 1280)]
+# Caminos: piso, tag y puntos por donde pasan.
+CAMINOS = [
+    ("FNCALIP", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
+    ("FNDORAD", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
+                           (0, -1984), (0, -2816)]),
+]
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
 PUENTE_X, PUENTE_Y = (2432, 2688), (1088, 1472)
-PORTAL = (3008, 1280)
-PILARES = [(2880, 1088), (2880, 1408)]
-ARCO = [(2880, 1152), (2880, 1408)]     # linea que lleva el dibujo del arco
+SALIDA = 128, -2688, -2560              # franja de cuadros ante el Circuito
+
+# Portales: centro, tag, piso, dibujo del arco y extremos de su linea.
+PORTALES = [
+    ((3008, 1280), 542, "FNDRUM", "FNARCO", ((2880, 1408), (2880, 1152))),
+    ((0, -2816), 552, "FNMETA", "FNARCOC", ((128, -2688), (-128, -2688))),
+]
+TAGS_PORTAL = {portal[1] for portal in PORTALES}
+
+
+def pilares():
+    """Un pilar de 64 a cada lado de la linea del arco, hacia el portal."""
+    for (cx, cy), _, _, _, ((ax, ay), (bx, by)) in PORTALES:
+        for x, y in ((ax, ay), (bx, by)):
+            if ax == bx:
+                yield min(x, x + (C if cx > x else -C)), y if y > cy else y-C
+            else:
+                yield x if x > cx else x-C, min(y, y + (C if cy > y else -C))
+
+
+PILARES = list(pilares())
 
 
 def cruz(a, b, p):
@@ -119,8 +143,9 @@ def piso(x, y):
     for px, py in PILARES:
         if px < x < px+C and py < y < py+C:
             return "FNPLANK", PILAR, "pilar"
-    if max(abs(x-PORTAL[0]), abs(y-PORTAL[1])) < 128:
-        return "FNDRUM", PORTAL_RIO, "portal"
+    for (cx, cy), tag, textura, *_ in PORTALES:
+        if max(abs(x-cx), abs(y-cy)) < 128:
+            return textura, tag, "portal"
     if PUENTE_X[0] < x < PUENTE_X[1] and PUENTE_Y[0] < y < PUENTE_Y[1]:
         return "FNPLANK", PUENTE, "tierra"
     if not en_isla(x, y):
@@ -131,8 +156,11 @@ def piso(x, y):
         return "FNPODIO", PLAZA, "tierra"
     if octogonal(x, y) < 512:
         return "FNPATH", PLAZA, "tierra"
-    if distancia((x, y), CAMINO_RIO) < 180:
-        return "FNCALIP", RIO, "tierra"
+    if abs(x) < SALIDA[0] and SALIDA[1] < y < SALIDA[2]:
+        return "FNMETA", CIRCUITO, "tierra"
+    for textura, tag, puntos in CAMINOS:
+        if distancia((x, y), puntos) < 180:
+            return textura, tag, "tierra"
     if distancia((x, y), COSTA, True) < 270:
         return "FNTRACK", TIERRA, "tierra"
     return "FNGRASS", TIERRA, "tierra"
@@ -297,6 +325,20 @@ def crear_geometria():
     return con_vecinos(hojas), nodos
 
 
+def arco(a, b):
+    """(dibujo, corrimiento de cada cara) si el tramo lleva un arco."""
+    for _, _, _, dibujo, (p, q) in PORTALES:
+        eje = 0 if p[1] == q[1] else 1          # por donde corre la linea
+        otro = 1 - eje
+        if (a[otro] == b[otro] == p[otro]
+                and min(p[eje], q[eje]) <= min(a[eje], b[eje])
+                and max(a[eje], b[eje]) <= max(p[eje], q[eje])):
+            # Cada cara empieza a dibujar desde su propio extremo.
+            return dibujo, [abs(u[eje] - (max if u[eje] > v[eje] else min)(
+                p[eje], q[eje])) for u, v in ((a, b), (b, a))]
+    return None
+
+
 def cosas():
     """Inicio del jugador, mirando hacia el camino del Rio."""
     return [(0, 0, 45, 1)]
@@ -349,9 +391,10 @@ def crear_mapa():
             campos = dict(floorplane_a=-a, floorplane_b=-b,
                           floorplane_c=1.0, floorplane_d=-d)
         if suelo[2] == "portal":
-            # El dibujo del tambor mide 256: se corre hasta quedar centrado.
-            campos |= dict(xpanningfloor=float(-PORTAL[0] % 256),
-                           ypanningfloor=float(PORTAL[1] % 256))
+            # Los dibujos miden 256: se corren hasta quedar centrados.
+            cx, cy = next(p[0] for p in PORTALES if p[1] == suelo[1])
+            campos |= dict(xpanningfloor=float(-cx % 256),
+                           ypanningfloor=float(cy % 256))
         texto.append(bloque(
             "sector", heightfloor=round(a*punto[0] + b*punto[1] + d),
             heightceiling=TECHO, texturefloor=suelo[0],
@@ -372,17 +415,14 @@ def crear_mapa():
             if any(abs(caras[0][2][0]*x + caras[0][2][1]*y + caras[0][2][2]
                        - caras[1][2][0]*x - caras[1][2][1]*y - caras[1][2][2])
                    > 0.01 for x, y in (a, b)):
-                muro = ("FNDRSIDE" if PORTAL_RIO in tags
+                muro = ("FNDRSIDE" if tags & TAGS_PORTAL
                         and PILAR not in tags else "FNPKWALL")
                 extra = [dict(texturebottom=muro)] * 2
-            if (a[0] == b[0] == ARCO[0][0]
-                    and ARCO[0][1] <= min(a[1], b[1])
-                    and max(a[1], b[1]) <= ARCO[1][1]):
-                # Cada tramo muestra su parte del dibujo del arco.
+            dibujo = arco(a, b)
+            if dibujo:
                 campos["midpeg"] = True
-                extra = [dict(e, texturemiddle="FNARCO",
-                              offsetx=abs(p[1] - ARCO[p[1] > q[1]][1]))
-                         for e, p, q in zip(extra, (a, b), (b, a))]
+                extra = [dict(e, texturemiddle=dibujo[0], offsetx=corrido)
+                         for e, corrido in zip(extra, dibujo[1])]
         texto.append(bloque("linedef", **campos))
         for cara, datos in zip(caras, extra):
             texto.append(bloque("sidedef", sector=cara[0], **datos))

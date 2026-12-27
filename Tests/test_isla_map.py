@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LUA = shutil.which("lua5.4") or shutil.which("lua5.3")
-MAR, TIERRA, PORTAL, PILAR, AGUA, BORDE = -24, 500, 542, 580, 590, 599
+MAR, TIERRA, PILAR, AGUA, BORDE = -24, 500, 580, 590, 599
 
 
 class IslaTests(unittest.TestCase):
@@ -133,7 +133,9 @@ class IslaTests(unittest.TestCase):
         lugares = {
             (0, 0): (510, 48), (1000, 1000): (540, None),
             (2304, 1280): (540, 104), (2560, 1280): (541, 104),
-            (3008, 1280): (PORTAL, 120), (2912, 1120): (PILAR, 360),
+            (3008, 1280): (542, 120), (2912, 1120): (PILAR, 360),
+            (0, -2240): (550, 24), (0, -2816): (552, 40),
+            (160, -2720): (PILAR, 280), (-160, -2720): (PILAR, 280),
             (2560, 1000): (AGUA, 80), (4500, 0): (AGUA, MAR),
             (5000, 0): (BORDE, MAR), (-2560, -1000): (TIERRA, None)}
         for (x, y), (tag, alto) in lugares.items():
@@ -145,28 +147,37 @@ class IslaTests(unittest.TestCase):
         inicio, = self.things
         self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
 
-        # Arco: cuatro lados de dibujo que completan 256 por cara.
-        arco = [l for l in self.linedefs if self.sidedefs[
-            int(l["sidefront"])].get("texturemiddle") == "FNARCO"]
-        self.assertEqual(sum(abs(
-            self.vertexs[int(l["v1"])]["y"] - self.vertexs[int(l["v2"])]["y"])
-            for l in arco), 256)
+        # Los tramos de cada arco completan el dibujo de 256, sin repetir.
+        for dibujo, eje in (("FNARCO", "y"), ("FNARCOC", "x")):
+            for lado in ("sidefront", "sideback"):
+                tramos = []
+                for l in self.linedefs:
+                    cara = self.sidedefs[int(l[lado])] if lado in l else {}
+                    if cara.get("texturemiddle") == dibujo:
+                        a, b = (self.vertexs[int(l[v])][eje]
+                                for v in ("v1", "v2"))
+                        tramos.append((cara["offsetx"], abs(a-b)))
+                fin = 0
+                for inicio_tramo, largo in sorted(tramos):
+                    self.assertEqual(inicio_tramo, fin)
+                    fin += largo
+                self.assertEqual(fin, 256, dibujo)
 
     def test_adornos_fuera_del_camino(self):
         lua = (ROOT/"Lua/main.lua").read_text()
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
         adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 24)
+        self.assertEqual(len(adornos), 32)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
             self.assertIn(tag, (TIERRA, 510), (x, y))
 
-        # El punto de regreso esta en el camino, fuera del portal.
-        x, y = map(int, re.search(r"x = (\d+), y = (\d+), angulo",
-                                  isla).groups())
-        self.assertEqual(self.en(x+1, y+1)[0], 540)
+        # Los puntos de regreso estan en su camino, fuera del portal.
+        regresos = re.findall(r"x = (-?\d+), y = (-?\d+), angulo", isla)
+        self.assertEqual(
+            [self.en(int(x)+1, int(y)+1)[0] for x, y in regresos], [540, 550])
 
     def test_generadores(self):
         for nombre in ("mapa", "recursos"):
