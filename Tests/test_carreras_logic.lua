@@ -358,7 +358,7 @@ local finM = assert(src:find('COM_AddCommand("fonotiempo"', iniM, true))
 detectives = {menuSilabas=false, ordenRecorrido={"MA","PA","BA","ME"}}
 fonoTeclasProduccion = {
     ["1"]="1", ["2"]="2", ["3"]="3", ["4"]="4", ["5"]="5",
-    KEYPAD3="3", NUMPAD3="3"
+    KEYPAD3="3", NUMPAD3="3", KEYPAD4="4", NUMPAD4="4"
 }
 consoleplayer = p
 fonoBienvenidaIniciada = false
@@ -384,11 +384,18 @@ for _,tecla in ipairs({"3","KEYPAD3","NUMPAD3"}) do
     assert(orden == "map MAPA2" and total == 1)
 end
 
--- Dentro de Detectives, el 3 sigue siendo BA.
+for _,tecla in ipairs({"4","KEYPAD4","NUMPAD4"}) do
+    local orden,total = elegir({tecla,tecla})
+    assert(orden == "map MAPA3" and total == 1)
+end
+
+-- Dentro de Detectives, el 3 sigue siendo BA y el 4 sigue siendo ME.
 assert(elegir({"2","3"}) == "map MAPA1")
 assert(detectives.silabaElegida == "BA")
+assert(elegir({"2","4"}) == "map MAPA1")
+assert(detectives.silabaElegida == "ME")
 assert(select(2, elegir({"2"})) == 0 and detectives.menuSilabas)
-assert(select(2, elegir({"4"})) == 0)
+assert(select(2, elegir({"5"})) == 0)
 print("OK menu principal")
 
 -- Premios: la carrera se ofrece al terminar cada actividad.
