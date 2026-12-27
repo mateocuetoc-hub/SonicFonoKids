@@ -46,38 +46,38 @@ RELIEVE = [
 
 # Caminos: piso, tag y puntos por donde pasan.
 CAMINOS = [
-    ("FNCALIP", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
-    ("FNDORAD", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
+    ("DSZFLR02", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
+    ("JNGFLR15", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
                            (0, -1984), (0, -2816)]),
-    ("FNROJO", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
-    ("FNAZUL", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
-    ("FNAZUL", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
-    ("FNCREMA", SENDA, [(0, 384), (0, 704)]),
-    ("FNCREMA", SENDA, [(0, 640), (384, 1024)]),        # hacia la rampa
+    ("JNGFLR13", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
+    ("JNGFLR16", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
+    ("JNGFLR16", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
+    ("JNGFLR14", SENDA, [(0, 384), (0, 704)]),
+    ("JNGFLR14", SENDA, [(0, 640), (384, 1024)]),        # hacia la rampa
 ]
 
 # Mirador: x0, y0, x1, y1, piso, tag y plano de altura (A, B, D), donde
 # z = A*x + B*y + D. Se sube por la rampa o las gradas; se baja en tobogan.
 A1, B1, T1 = 280/1408, -104/512, 384/1152
 CERRO = [
-    (-512, 1920, 256, 2432, "FNPATH", MIRADOR, (0, 0, 432)),
-    (-512, 2432, -256, 2688, "FNPATH", MIRADOR, (0, 0, 432)),
-    (256, 1024, 512, 2432, "FNCREMA", MIRADOR, (0, A1, 48 - 1024*A1)),
-    (256, 2432, 512, 2688, "FNCREMA", MIRADOR, (0, 0, 328)),
-    (-256, 2432, 256, 2688, "FNCREMA", MIRADOR, (B1, 0, 328 - 256*B1)),
+    (-512, 1920, 256, 2432, "GFZFLR15", MIRADOR, (0, 0, 432)),
+    (-512, 2432, -256, 2688, "GFZFLR15", MIRADOR, (0, 0, 432)),
+    (256, 1024, 512, 2432, "JNGFLR14", MIRADOR, (0, A1, 48 - 1024*A1)),
+    (256, 2432, 512, 2688, "JNGFLR14", MIRADOR, (0, 0, 328)),
+    (-256, 2432, 256, 2688, "JNGFLR14", MIRADOR, (B1, 0, 328 - 256*B1)),
     (-128, 768, 128, 1920, "FNTOBO", TOBOGAN, (0, T1, 48 - 768*T1)),
-    (-192, 768, -128, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
-    (128, 768, 192, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
-] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "FNPLANK", GRADA,
+    (-192, 768, -128, 1920, "BRICK2", TOBOGAN, (0, T1, 72 - 768*T1)),
+    (128, 768, 192, 1920, "BRICK2", TOBOGAN, (0, T1, 72 - 768*T1)),
+] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "WOODFLR4", GRADA,
       (0, 0, 125 + 77*i)) for i in range(4)]
 
 # Casitas de la plaza: esquina, lado del frente, techo y dibujo del frente.
 # Miden 256 de frente y 128 de fondo, con techo a dos aguas.
 CASAS = [
-    (832, -128, "oeste", "FNCALIP", "FNCASAC"),
-    (512, -768, "norte", "FNDORAD", "FNCASAD"),
-    (-768, -768, "norte", "FNROJO", "FNCASAR"),
-    (-960, 256, "este", "FNAZUL", "FNCASAA"),
+    (832, -128, "oeste", "FLOWW_01", "FNCASAC"),
+    (512, -768, "norte", "SNDPILRA", "FNCASAD"),
+    (-768, -768, "norte", "BRICK2", "FNCASAR"),
+    (-960, 256, "este", "BRICK4", "FNCASAA"),
 ]
 ALERO = 160                             # altura donde empieza el techo
 
@@ -198,10 +198,10 @@ def terreno(x, y):
 def piso(x, y):
     """(textura, tag, tipo de altura) de un punto de la isla."""
     if min(x-X0, X1-x, y-Y0, Y1-y) < 256:
-        return "FNRIO", BORDE, "mar"
+        return "LWATER1", BORDE, "mar"
     for px, py in PILARES:
         if px < x < px+C and py < y < py+C:
-            return "FNPLANK", PILAR, "pilar"
+            return "WOODFLR4", PILAR, "pilar"
     for i, (x0, y0, x1, y1, textura, tag, _) in enumerate(CERRO):
         if x0 < x < x1 and y0 < y < y1:
             return textura, tag, i
@@ -209,29 +209,29 @@ def piso(x, y):
         if max(abs(x-cx), abs(y-cy)) < 128:
             return textura, tag, "portal"
     if PUENTE_X[0] < x < PUENTE_X[1] and PUENTE_Y[0] < y < PUENTE_Y[1]:
-        return "FNPLANK", PUENTE, "tierra"
+        return "WOODFLR4", PUENTE, "tierra"
     if not en_isla(x, y):
-        return "FNRIO", AGUA, "mar"
+        return "LWATER1", AGUA, "mar"
     if distancia((x, y), CAUCE) < 135:
-        return "FNRIO", AGUA, "cauce"
+        return "LWATER1", AGUA, "cauce"
     if abs(x) + abs(y) < C:             # la fuente de la plaza
-        return "FNRIO", COLUMNA, 104.0
+        return "LWATER1", COLUMNA, 104.0
     if octogonal(x, y) < 128:
-        return "FNRIO", PILETA, 56.0
+        return "LWATER1", PILETA, 56.0
     if octogonal(x, y) < 192:
-        return "FNCREMA", BROCAL, 72.0
+        return "BRICK3", BROCAL, 72.0
     if octogonal(x, y) < 512:
-        return "FNPATH", PLAZA, "tierra"
+        return "GFZFLR15", PLAZA, "tierra"
     if abs(x) < SALIDA[0] and SALIDA[1] < y < SALIDA[2]:
         return "FNMETA", CIRCUITO, "tierra"
     for textura, tag, puntos in CAMINOS:
         if distancia((x, y), puntos) < 180:
             return textura, tag, "tierra"
     if octogonal(x, y) < 576:           # cantero de flores
-        return "FNGRASS", JARDIN, "cantero"
+        return "GFZFLR10", JARDIN, "cantero"
     if distancia((x, y), COSTA, True) < 270:
-        return "FNTRACK", TIERRA, "tierra"
-    return "FNGRASS", TIERRA, "tierra"
+        return "SANDFLR", TIERRA, "tierra"
+    return "GFZFLR02", TIERRA, "tierra"
 
 
 def altura(x, y, tipo):
@@ -505,9 +505,9 @@ def crear_mapa():
                        - caras[1][2][0]*x - caras[1][2][1]*y - caras[1][2][2])
                    > 0.01 for x, y in (a, b)):
                 muro = ("FNDRSIDE" if tags & TAGS_PORTAL
-                        and PILAR not in tags else "FNPKWALL")
+                        and PILAR not in tags else "GFZBLOCK")
                 if tags & {PILETA, BROCAL, COLUMNA}:
-                    muro = "FNFUENTE"
+                    muro = "CSPECW1S"
                 extra = [dict(texturebottom=muro)] * 2
                 if CASA in tags:
                     muro, corridos = fachada(a, b)

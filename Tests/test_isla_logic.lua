@@ -19,7 +19,7 @@ fonoFlujoSesion = {mapaEducativo = 100}
 
 MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
 MT_FONO_PLANTA, S_FONO_PLANTA, SPR_FPLA, MT_RING = 9, 3, 3, 10
-MF_NOBLOCKMAP, MF_NOTHINK = 0, 0
+MF_NOBLOCKMAP, MF_NOTHINK, MF_SOLID = 0, 0, 2
 MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
 fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
 detectives = {ordenRecorrido = {"MA", "PA", "BA", "ME"}}
@@ -29,6 +29,17 @@ MT_FONO_CHORRO, S_FONO_CHORRO, SPR_FFUE = 13, 13, 13
 MT_SPLISH, sfx_splish, abs = 14, 3, math.abs
 A, FF_FULLBRIGHT, FF_ANIMATE, MF_NOGRAVITY = 0, 0, 1, 0
 states, mobjinfo = {}, {}
+
+-- Los objetos y dibujos que trae SRB2 solo necesitan un numero propio.
+local propios = 100
+setmetatable(_G, {__index = function(t, nombre)
+    if type(nombre) == "string" and (nombre:find("^MT_")
+    or nombre:find("^SPR_") or nombre:find("^S_FONO")) then
+        propios = propios + 1
+        rawset(t, nombre, propios)
+        return propios
+    end
+end})
 function freeslot() end
 
 local hooks, comandos, ordenes, enSuelo, creados = {}, {}, {}, true, 0
@@ -44,14 +55,14 @@ function S_StartSound(_, sonido)
 end
 hud = {disable = function(dato) marcador[dato] = false end,
     enable = function(dato) marcador[dato] = true end}
-local pasto = {tag = 500, floorpic = "FNGRASS", floorheight = 104*FRACUNIT}
+local pasto = {tag = 500, floorpic = "GFZFLR02", floorheight = 104*FRACUNIT}
 function R_PointInSubsector() return {sector = pasto} end
 function P_FloorzAtPos() return 104*FRACUNIT end
 function P_SetOrigin(mo, x, y, z) mo.x, mo.y, mo.z = x, y, z end
 function P_SpawnMobj(x, y, _, tipo)
     assert(x and y and tipo)
     creados = creados + 1
-    return {valid = true, renderflags = 0}
+    return {valid = true, renderflags = 0, flags = 3}
 end
 
 -- fonoIsla se declara al principio de main.lua; el resto, al final.
@@ -91,7 +102,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 73 + 8 + 46 + 21*21 and hud() == nil)
+assert(mo.x == 0 and creados == 88 + 8 + 46 + 21*21 and hud() == nil)
 
 -- En la isla no hay puntaje, reloj ni vidas; en los demas mapas vuelven.
 assert(marcador.score == false and marcador.lives == false)
@@ -101,7 +112,7 @@ cargar(104)
 
 -- Los canteros (tag 514) tienen una flor por cuadro.
 pasto.tag, creados = 514, 0
-cargar(104) assert(creados == 73 + 8 + 46 + 18*18)
+cargar(104) assert(creados == 88 + 8 + 46 + 18*18)
 pasto.tag = 500
 
 -- La fuente salpica una vez cada vez que se entra pisando el agua.

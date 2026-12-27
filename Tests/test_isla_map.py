@@ -241,13 +241,12 @@ class IslaTests(unittest.TestCase):
         lua = (ROOT/"Lua/main.lua").read_text()
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
-        adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 73)
+        adornos = re.findall(r"\{MT_\w+, (-?\d+), (-?\d+),", bloque)
+        self.assertEqual(len(adornos), 88)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
-            self.assertIn(tag, (TIERRA, 510, MIRADOR)
-                          if (x, y) != (0, 0) else (COLUMNA,), (x, y))
+            self.assertIn(tag, (TIERRA, 510, MIRADOR), (x, y))
 
         # Los puntos de regreso estan en su camino, fuera del portal.
         regresos = re.findall(r"x = (-?\d+), y = (-?\d+), angulo", isla)
@@ -256,6 +255,32 @@ class IslaTests(unittest.TestCase):
             [540, 550, 520])
         for y in (192, 512, 832, 1152, 1472):   # el Bosque
             self.assertEqual(self.en(-2303, y+1)[0], 530)
+
+    def test_animales_en_su_lugar(self):
+        """Los del pasto viven en el pasto; las aves nunca bajan al agua."""
+        lua = (ROOT/"Lua/main.lua").read_text()
+        vida = lua.split("-- === VIDA DE LA ISLA ===", 1)[1]
+        def lista(nombre):
+            bloque = vida.split(f"local {nombre} = {{", 1)[1]
+            return [(int(x), int(y)) for x, y in re.findall(
+                r"(-?\d+), (-?\d+)\}", bloque.split("\n    }\n", 1)[0])]
+        casas, sitios = lista("casas"), lista("sitios")
+        self.assertEqual((len(casas), len(sitios)), (12, 22))
+        for x, y in casas:
+            self.assertEqual(self.en(x+.5, y+.3)[0], TIERRA, (x, y))
+        for x, y in sitios:
+            self.assertIn(self.en(x+.5, y+.3)[0],
+                          (TIERRA, BROCAL, CASA, MIRADOR, 520, 530, 550), (x, y))
+
+    def test_pisos_y_muros_del_juego(self):
+        """Se usa lo que trae SRB2; propio, solo lo que el juego no tiene."""
+        propios = {t for s in self.sectors for t in (s["texturefloor"],)
+                   if t.startswith("FN")}
+        self.assertEqual(propios, {"FNTOBO", "FNDRUM", "FNMETA", "FNPODIO"})
+        muros = {t for s in self.sidedefs for t in (s.get("texturebottom"),)
+                 if t and t.startswith("FN")}
+        self.assertEqual(muros, {"FNDRSIDE", "FNCASAL", "FNCASAA", "FNCASAC",
+                                 "FNCASAD", "FNCASAR"})
 
     def test_generadores(self):
         for nombre in ("mapa", "recursos"):
@@ -266,9 +291,10 @@ class IslaTests(unittest.TestCase):
 
     @unittest.skipUnless(LUA, "Falta Lua: sudo apt install lua5.4")
     def test_viaje_de_ida_y_vuelta(self):
-        r = subprocess.run([LUA, "Tests/test_isla_logic.lua"],
-                           cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for nombre in ("isla", "vida"):
+            r = subprocess.run([LUA, f"Tests/test_{nombre}_logic.lua"],
+                               cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

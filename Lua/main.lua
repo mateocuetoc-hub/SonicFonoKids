@@ -6902,81 +6902,97 @@ do
             x = -2304, y = 320*i - 128, angulo = 0})
     end
 
-    -- Tipo, x, y, desfase x, desfase y, escala.
+    -- Tipo, x, y, escala y, solo en los dibujos propios, sus desfases.
+    -- Todo lo demas viene en SRB2: son los objetos de Zone Builder.
     local adornos = {
-        {MT_FONO_CAMPANA, 2944, 896, 48, 128, 2},
-        {MT_FONO_PALMERA, 2944, 1664, 72, 192, 1},
-        {MT_FONO_JARDINERA, 2304, 992, 48, 48, 1},
-        {MT_FONO_JARDINERA, 2304, 1568, 48, 48, 1},
-        {MT_FONO_ESTANTARTE, 384, 704, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
-        {MT_FONO_JARDINERA, -320, 640, 48, 48, 1},
-        {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
-        {MT_FONO_PALMERA, -896, 576, 72, 192, 1},
-        {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
-        {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
-        {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
-        {MT_FONO_JARDINERA, 608, 1056, 48, 48, 1},
-        {MT_FONO_JARDINERA, 1056, 608, 48, 48, 1},
-        {MT_FONO_PALMERA, 1728, 1664, 72, 192, 1},
-        {MT_FONO_PALMERA, 1728, 896, 72, 192, 1},
-        {MT_FONO_PALMERA, -2560, -2176, 72, 192, 1},
-        {MT_FONO_PALMERA, -3456, -1024, 72, 192, 1},
-        {MT_FONO_PALMERA, -3456, 1152, 72, 192, 1},
-        {MT_FONO_PALMERA, -1472, 2816, 72, 192, 1},
-        {MT_FONO_PALMERA, 1472, 2816, 72, 192, 1},
-        {MT_FONO_PALMERA, 3456, -1152, 72, 192, 1},
-        {MT_FONO_PALMERA, 1088, -2944, 72, 192, 1},
-        {MT_FONO_PALMERA, -1088, -2944, 72, 192, 1},
-        {MT_FONO_TROFEO, -384, -2752, 48, 96, 2},
-        {MT_FONO_ESTANTARTE, 384, -2752, 48, 128, 2},
-        {MT_FONO_ESTANTARTE, 256, -2304, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -256, -2304, 48, 128, 1},
-        {MT_FONO_JARDINERA, 256, -1984, 48, 48, 1},
-        {MT_FONO_JARDINERA, -256, -1984, 48, 48, 1},
-        {MT_FONO_PALMERA, 704, -1408, 72, 192, 1},
-        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1},
-        {MT_FONO_CARPA, -2944, -512, 64, 128, 3},
-        {MT_FONO_CARPA, -2944, -1536, 64, 128, 3},
-        {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
-        {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
-        {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
-        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1},
-        {MT_FONO_ARBOL, -3200, 832, 64, 128, 6},
-        {MT_FONO_ARBOL, -2944, 0, 64, 128, 3},
-        {MT_FONO_ARBOL, -2944, 1664, 64, 128, 3},
-        {MT_FONO_ARBOL, -2368, -128, 64, 128, 2},
-        {MT_FONO_ARBOL, -2368, 1792, 64, 128, 2},
-        {MT_FONO_ARBOL, -2048, 320, 64, 128, 2},
-        {MT_FONO_ARBOL, -2048, 1344, 64, 128, 2},
-        {MT_FONO_ARBOL, -1856, 512, 64, 128, 3},
-        {MT_FONO_ARBOL, -1856, 1152, 64, 128, 3},
-        {MT_FONO_ARBOL, -1536, 1216, 64, 128, 2},
-        {MT_FONO_ARBOL, -1536, 448, 64, 128, 2},
-        {MT_FONO_ARBOL, -1216, 1152, 64, 128, 3},
-        {MT_FONO_ARBOL, -1088, 320, 64, 128, 2},
-        {MT_FONO_ESTANTARTE, -448, 1984, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 208, 2368, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -448, 2624, 48, 128, 1},
-        {MT_FONO_JARDINERA, -320, 960, 48, 48, 1},
-        {MT_FONO_JARDINERA, 640, 1088, 48, 48, 1},
-        {MT_FONO_ARBOL, 768, 1920, 64, 128, 3},
-        {MT_FONO_ARBOL, 704, 2624, 64, 128, 2},
-        {MT_FONO_ARBOL, -704, 1536, 64, 128, 3},
-        {MT_FONO_ARBOL, -512, 1216, 64, 128, 2},
-        {MT_FONO_ARBOL, -896, 2560, 64, 128, 2},
-        {MT_FONO_CHORRO, 0, 0, 64, 96, 1},
-        {MT_FONO_BANCA, 400, -16, 48, 48, 1},
-        {MT_FONO_BANCA, 304, -304, 48, 48, 1},
-        {MT_FONO_BANCA, -304, -304, 48, 48, 1},
-        {MT_FONO_FAROL, -448, 192, 24, 144, 1},
-        {MT_FONO_FAROL, -192, 448, 24, 144, 1},
-        {MT_FONO_FAROL, 192, 448, 24, 144, 1},
-        {MT_FONO_FAROL, 448, 192, 24, 144, 1},
-        {MT_FONO_FAROL, -448, -192, 24, 144, 1},
-        {MT_FONO_ARBOL, 1088, 96, 64, 128, 2},
-        {MT_FONO_ARBOL, 832, -832, 64, 128, 2},
-        {MT_FONO_ARBOL, -832, -832, 64, 128, 2}
+        {MT_FONO_CAMPANA, 2944, 896, 2, 48, 128},
+        {MT_PALMTREE_TOP, 2944, 1664, 1},
+        {MT_BERRYBUSH, 2304, 992, 1},
+        {MT_BLUEBERRYBUSH, 2304, 1568, 1},
+        {MT_BSZTALLFLOWER_CYAN, 384, 704, 1},
+        {MT_BSZTALLFLOWER_CYAN, 448, 128, 1},
+        {MT_BERRYBUSH, -320, 640, 1},
+        {MT_BLUEBERRYBUSH, 416, -192, 1},
+        {MT_PALMTREE_TOP, -896, 576, 1},
+        {MT_PALMTREE_TOP, -416, -224, 1},
+        {MT_PALMTREE_TOP, 224, -448, 1},
+        {MT_PALMTREE_TOP, -224, -448, 1},
+        {MT_BERRYBUSH, 608, 1056, 1},
+        {MT_BLUEBERRYBUSH, 1056, 608, 1},
+        {MT_PALMTREE_TOP, 1728, 1664, 1},
+        {MT_PALMTREE_TOP, 1728, 896, 1},
+        {MT_PALMTREE_TOP, -2560, -2176, 1},
+        {MT_PALMTREE_TOP, -3456, -1024, 1},
+        {MT_PALMTREE_TOP, -3456, 1152, 1},
+        {MT_PALMTREE_TOP, -1472, 2816, 1},
+        {MT_PALMTREE_TOP, 1472, 2816, 1},
+        {MT_PALMTREE_TOP, 3456, -1152, 1},
+        {MT_PALMTREE_TOP, 1088, -2944, 1},
+        {MT_PALMTREE_TOP, -1088, -2944, 1},
+        {MT_FONO_TROFEO, -384, -2752, 2, 48, 96},
+        {MT_BSZTALLFLOWER_YELLOW, 384, -2752, 1},
+        {MT_BSZTALLFLOWER_YELLOW, 256, -2304, 1},
+        {MT_BSZTALLFLOWER_YELLOW, -256, -2304, 1},
+        {MT_BERRYBUSH, 256, -1984, 1},
+        {MT_BLUEBERRYBUSH, -256, -1984, 1},
+        {MT_PALMTREE_TOP, 704, -1408, 1},
+        {MT_PALMTREE_TOP, 64, -1408, 1},
+        {MT_FONO_CARPA, -2944, -512, 3, 64, 128},
+        {MT_FONO_CARPA, -2944, -1536, 3, 64, 128},
+        {MT_FONO_CARPA, -2368, -640, 2, 64, 128},
+        {MT_FONO_CARPA, -2368, -1408, 2, 64, 128},
+        {MT_BERRYBUSH, -1984, -704, 1},
+        {MT_BLUEBERRYBUSH, -1984, -1344, 1},
+        {MT_GFZTREE, -3200, 832, 3},
+        {MT_GFZCHERRYTREE, -2944, 0, 1},
+        {MT_GFZBERRYTREE, -2944, 1664, 1},
+        {MT_GFZTREE, -2368, -128, 1},
+        {MT_GFZCHERRYTREE, -2368, 1792, 1},
+        {MT_GFZBERRYTREE, -2048, 320, 1},
+        {MT_GFZTREE, -2048, 1344, 1},
+        {MT_GFZCHERRYTREE, -1856, 512, 1},
+        {MT_GFZBERRYTREE, -1856, 1152, 1},
+        {MT_GFZTREE, -1536, 1216, 1},
+        {MT_GFZCHERRYTREE, -1536, 448, 1},
+        {MT_GFZBERRYTREE, -1216, 1152, 1},
+        {MT_GFZTREE, -1088, 320, 1},
+        {MT_BSZTALLFLOWER_RED, -448, 1984, 1},
+        {MT_BSZTALLFLOWER_RED, 208, 2368, 1},
+        {MT_BSZTALLFLOWER_RED, -448, 2624, 1},
+        {MT_BERRYBUSH, -320, 960, 1},
+        {MT_BLUEBERRYBUSH, 640, 1088, 1},
+        {MT_GFZCHERRYTREE, 768, 1920, 1},
+        {MT_GFZBERRYTREE, 704, 2624, 1},
+        {MT_GFZTREE, -704, 1536, 1},
+        {MT_GFZCHERRYTREE, -512, 1216, 1},
+        {MT_GFZBERRYTREE, -896, 2560, 1},
+        {MT_FONO_BANCA, 400, -16, 1, 48, 48},
+        {MT_FONO_BANCA, 304, -304, 1, 48, 48},
+        {MT_FONO_BANCA, -304, -304, 1, 48, 48},
+        {MT_LAMPPOST1, -448, 192, 1},
+        {MT_LAMPPOST1, -192, 448, 1},
+        {MT_LAMPPOST1, 192, 448, 1},
+        {MT_LAMPPOST1, 448, 192, 1},
+        {MT_LAMPPOST1, -448, -192, 1},
+        {MT_GFZTREE, 1088, 96, 1},
+        {MT_GFZCHERRYTREE, 832, -832, 1},
+        {MT_GFZBERRYTREE, -832, -832, 1},
+        {MT_GFZCHERRYTREE, 1408, -256, 1},
+        {MT_GFZTREE, 1792, -640, 1},
+        {MT_GFZBERRYTREE, 1536, -1216, 1},
+        {MT_GFZCHERRYTREE, 2048, -1536, 1},
+        {MT_GFZTREE, 1088, -1920, 1},
+        {MT_GFZBERRYTREE, 2304, -384, 1},
+        {MT_GFZCHERRYTREE, -1152, -1408, 1},
+        {MT_GFZTREE, -1536, -1856, 1},
+        {MT_GFZBERRYTREE, -832, -2048, 1},
+        {MT_GFZCHERRYTREE, -2048, -1984, 1},
+        {MT_GFZTREE, 1664, 2176, 1},
+        {MT_GFZCHERRYTREE, 1152, 2432, 1},
+        {MT_GFZBERRYTREE, 1984, 1920, 1},
+        {MT_GFZCHERRYTREE, -1664, 2432, 1},
+        {MT_GFZTREE, 3264, 64, 1},
+        {MT_GFZCHERRYTREE, 1856, 384, 1}
     }
 
     -- Filas de anillos: x, y del primero; x, y del ultimo; cantidad.
@@ -6991,6 +7007,11 @@ do
         {-960, 2176, -576, 2176, 4},
         {0, 1792, 0, 896, 8}
     }
+
+    local flores = {MT_GFZFLOWER1, MT_GFZFLOWER3, MT_BSZCLOVER,
+        MT_GFZFLOWER1, MT_BSZTULIP_YELLOW, MT_BSZSHRUB, MT_GFZFLOWER2}
+    local tulipanes = {MT_BSZTULIP_RED, MT_BSZTULIP_YELLOW,
+        MT_BSZCLUSTER_CYAN, MT_BSZTULIP_PURPLE, MT_BSZTULIP_ORANGE}
 
     local function sembrar()
         for _, fila in ipairs(anillos) do
@@ -7011,13 +7032,8 @@ do
                 local y = (j*320 + n*13 % 200 - 100)*FRACUNIT
                 local sector = R_PointInSubsector(x, y).sector
 
-                if sector.tag == 500 and sector.floorpic == "FNGRASS" then
-                    local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
-
-                    planta.frame = (n % 7 == 0 and 3 or n % 3)|FF_FULLBRIGHT
-                    planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
-                    planta.spritexoffset = 24*FRACUNIT
-                    planta.spriteyoffset = 48*FRACUNIT
+                if sector.tag == 500 and sector.floorpic == "GFZFLR02" then
+                    P_SpawnMobj(x, y, ONFLOORZ, flores[n % #flores + 1])
                 end
             end
         end
@@ -7030,12 +7046,8 @@ do
                 local x, y = (i*64 + 32)*FRACUNIT, (j*64 + 32)*FRACUNIT
 
                 if R_PointInSubsector(x, y).sector.tag == 514 then
-                    local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
-
-                    planta.frame = abs(i + j) % 3|FF_FULLBRIGHT
-                    planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
-                    planta.spritexoffset = 24*FRACUNIT
-                    planta.spriteyoffset = 48*FRACUNIT
+                    P_SpawnMobj(x, y, ONFLOORZ,
+                        tulipanes[abs(i + j) % #tulipanes + 1])
                 end
             end
         end
@@ -7129,14 +7141,24 @@ do
         end
 
         for _, dato in ipairs(adornos) do
-            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
-                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+            local x, y, z = dato[2]*FRACUNIT, dato[3]*FRACUNIT, ONFLOORZ
+
+            -- La palmera nace en la copa y el juego le dibuja el tronco.
+            if dato[1] == MT_PALMTREE_TOP then
+                z = P_FloorzAtPos(x, y, 2000*FRACUNIT, 0) + 160*FRACUNIT
+            end
+
+            local objeto = P_SpawnMobj(x, y, z, dato[1])
 
             if objeto ~= nil and objeto.valid then
-                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
-                objeto.spritexoffset = dato[4]*FRACUNIT
-                objeto.spriteyoffset = dato[5]*FRACUNIT
-                objeto.scale = dato[6]*FRACUNIT
+                -- Nada frena al nino, ni los arboles del juego.
+                objeto.flags = objeto.flags & ~MF_SOLID
+                objeto.scale = dato[4]*FRACUNIT
+                if dato[5] ~= nil then
+                    objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
+                    objeto.spritexoffset = dato[5]*FRACUNIT
+                    objeto.spriteyoffset = dato[6]*FRACUNIT
+                end
             end
         end
     end)
@@ -7240,3 +7262,276 @@ do
     end)
 end
 -- === FIN ISLA FONOKIDS ===
+
+-- === VIDA DE LA ISLA ===
+-- Los animales de SRB2 (los "flickies" de Zone Builder) y mariposas.
+-- Pasean cerca de su casa y arrancan si el nino se acerca. No chocan,
+-- no se atrapan y no danan. Tambien estan las gotas de la fuente.
+do
+    freeslot("S_FONO_ANIMAL", "MT_FONO_ANIMAL", "SPR_FMAR",
+        "S_FONO_GOTA", "MT_FONO_GOTA")
+
+    states[S_FONO_GOTA] = {
+        sprite = SPR_DRIP,
+        frame = D|FF_FULLBRIGHT,
+        tics = 44,
+        nextstate = S_NULL
+    }
+
+    mobjinfo[MT_FONO_GOTA] = {
+        spawnstate = S_FONO_GOTA,
+        radius = 4*FRACUNIT,
+        height = 8*FRACUNIT,
+        flags = MF_NOBLOCKMAP|MF_NOCLIP
+    }
+
+    states[S_FONO_ANIMAL] = {
+        sprite = SPR_FL01,
+        frame = A,
+        tics = -1,
+        nextstate = S_FONO_ANIMAL
+    }
+
+    mobjinfo[MT_FONO_ANIMAL] = {
+        spawnstate = S_FONO_ANIMAL,
+        radius = 8*FRACUNIT,
+        height = 24*FRACUNIT,
+        flags = MF_NOGRAVITY|MF_NOBLOCKMAP|MF_NOCLIP|MF_NOCLIPHEIGHT
+    }
+
+    -- Centro del revoloteo de cada mariposa: x, y.
+    local flores = {
+        {544, 64}, {480, -304}, {288, -480}, {-288, -480}, {-480, -304},
+        {736, 288}, {-640, 672}, {640, -480}, {-640, -480}, {-704, 384},
+        {1600, 1024}, {-1536, 608}
+    }
+
+    -- Las aves van de un sitio a otro: la fuente, los techos y el pasto.
+    local AVES = {SPR_FL01, SPR_FL14, SPR_FL16}
+    local sitios = {
+        {-80, 152}, {896, 64}, {-640, -704}, {224, -800}, {-896, 384},
+        {704, 352}, {-1216, -224}, {1024, 480}, {-416, -960}, {640, -704},
+        {80, 152}, {1152, -512}, {-1344, 1216}, {-672, 1024}, {704, 1408},
+        {1536, 768}, {-1408, -1152}, {800, -1600}, {-512, -1664},
+        {1856, 1600}, {-1792, 352}, {-256, 2240}
+    }
+
+    -- Los demas viven en el pasto: conejo, pollito, chanchito, vaca y gato.
+    local casas = {
+        {SPR_FL02, 736, -320}, {SPR_FL15, -736, -416},
+        {SPR_FL11, 1216, -768}, {SPR_FL05, -1088, -960},
+        {SPR_FL03, 1120, 256}, {SPR_FL03, 1216, 192},
+        {SPR_FL02, -1152, 1376}, {SPR_FL11, 1792, 192},
+        {SPR_FL05, 704, -2048}, {SPR_FL15, 1408, 1856},
+        {SPR_FL02, -704, -2240}, {SPR_FL11, -1728, -1504}
+    }
+    local PAJAROS, SUSTO, LEJOS = 9, 176*FRACUNIT, 640*FRACUNIT
+
+    local mariposas, animales = {}, {}
+
+    local function suelo(x, y)
+        return P_FloorzAtPos(x, y, 2000*FRACUNIT, 0)
+    end
+
+    local function lejania(x, y, otro)
+        return P_AproxDistance(otro.x - x, otro.y - y)
+    end
+
+    local function crear(dibujo, x, y, z)
+        local animal = P_SpawnMobj(x, y, z, MT_FONO_ANIMAL)
+        animal.sprite = dibujo
+        return animal
+    end
+
+    addHook("MapLoad", function()
+        mariposas, animales = {}, {}
+        if gamemap ~= fonoIsla.mapa then return end
+
+        for i, flor in ipairs(flores) do
+            local x, y = flor[1]*FRACUNIT, flor[2]*FRACUNIT
+            local m = {x = x, y = y, z = suelo(x, y) + 56*FRACUNIT, alza = 0}
+
+            m.mo = crear(SPR_FMAR, x, y, m.z)
+            m.mo.renderflags = m.mo.renderflags|RF_ABSOLUTEOFFSETS
+            m.mo.spritexoffset = 16*FRACUNIT
+            m.mo.spriteyoffset = 16*FRACUNIT
+            mariposas[i] = m
+        end
+
+        for i = 1, PAJAROS + #casas do
+            local casa = casas[i - PAJAROS]
+            local lugar = casa and {casa[2], casa[3]} or sitios[i]
+            local x, y = lugar[1]*FRACUNIT, lugar[2]*FRACUNIT
+            local z = suelo(x, y)
+
+            animales[i] = {x = x, y = y, z = z, casa = casa,
+                sitio = casa == nil and i or nil,
+                mo = crear(casa and casa[1] or AVES[i % #AVES + 1], x, y, z)}
+            animales[i].mo.scale = 2*FRACUNIT   -- que se vean de lejos
+        end
+    end)
+
+    local function revolotear(m, i, nino)
+        local giro = leveltime*2*ANG1 + i*ANGLE_45
+
+        -- Si el nino pasa cerca, sube un poco y despues vuelve a bajar.
+        if lejania(m.x, m.y, nino) < 192*FRACUNIT then
+            m.alza = min(m.alza + 3, 56)
+        else
+            m.alza = max(m.alza - 1, 0)
+        end
+
+        m.mo.frame = 2*(i % 3) + leveltime/4 % 2|FF_FULLBRIGHT
+        P_MoveOrigin(m.mo, m.x + 64*cos(giro), m.y + 40*sin(2*giro),
+            m.z + m.alza*FRACUNIT + 10*sin(5*giro))
+    end
+
+    -- Dos gotas por lado: suben desde la columna y caen a la pileta.
+    local function salpicar()
+        for i = 0, 1 do
+            local gota = P_SpawnMobj(0, 0, 108*FRACUNIT, MT_FONO_GOTA)
+            local giro = leveltime*13*ANG2 + i*ANGLE_180
+            local fuerza = 1 + leveltime/2 % 3
+
+            gota.scale = 2*FRACUNIT
+            gota.momx = fuerza*cos(giro)
+            gota.momy = fuerza*sin(giro)
+            gota.momz = (10 - fuerza)*FRACUNIT
+        end
+    end
+
+    -- El sitio libre mas comodo: cerca del ave y lejos del nino.
+    local function sitioLibre(ave, nino)
+        local mejor, menos = nil, 0
+
+        for i, sitio in ipairs(sitios) do
+            local x, y = sitio[1]*FRACUNIT, sitio[2]*FRACUNIT
+            local libre = lejania(x, y, nino) > LEJOS
+
+            for _, otro in ipairs(animales) do
+                if otro.sitio == i then libre = false end
+            end
+
+            local costo = lejania(x, y, ave) - lejania(x, y, nino)/2
+            if libre and (mejor == nil or costo < menos) then
+                mejor, menos = i, costo
+            end
+        end
+        return mejor
+    end
+
+    -- Un punto de pasto en esa direccion; prueba hacia los lados.
+    local function pasto(animal, rumbo, largo)
+        for _, giro in ipairs({0, ANGLE_45, -ANGLE_45, ANGLE_90,
+            -ANGLE_90, ANGLE_180}) do
+            local libre = true
+
+            -- Todo el trayecto va por el pasto, no solo la llegada.
+            for paso = 1, 8 do
+                local x = animal.x + largo*paso/8*cos(rumbo + giro)
+                local y = animal.y + largo*paso/8*sin(rumbo + giro)
+
+                if R_PointInSubsector(x, y).sector.tag ~= 500 then
+                    libre = false
+                end
+            end
+            if libre then
+                return animal.x + largo*cos(rumbo + giro),
+                    animal.y + largo*sin(rumbo + giro)
+            end
+        end
+        return nil
+    end
+
+    -- Prepara el viaje; "susto" dice si arranca o solo pasea.
+    local function partir(animal, i, nino, susto)
+        local x, y, total, alto
+
+        if animal.casa == nil then
+            local sitio = sitioLibre(animal, nino)
+            if sitio == nil then return end
+
+            animal.sitio = sitio
+            x, y = sitios[sitio][1]*FRACUNIT, sitios[sitio][2]*FRACUNIT
+            alto = lejania(x, y, animal)/FRACUNIT
+            total, alto = 40 + alto/20, 160 + alto/10
+        elseif susto then
+            x, y = pasto(animal,
+                R_PointToAngle2(nino.x, nino.y, animal.x, animal.y), 320)
+            total = 36
+        else
+            -- De paseo da una vuelta corta, o vuelve si quedo lejos.
+            local cx, cy = animal.casa[2]*FRACUNIT, animal.casa[3]*FRACUNIT
+            local rumbo = (leveltime + i*77)*ANG2
+
+            if lejania(cx, cy, animal) > 256*FRACUNIT then
+                rumbo = R_PointToAngle2(animal.x, animal.y, cx, cy)
+            end
+            x, y = pasto(animal, rumbo, 128)
+            total = 48
+        end
+
+        if x == nil then return end
+        animal.viaje = {x = x, y = y, z = suelo(x, y), tic = 0,
+            total = total, alto = alto}
+        animal.mo.angle = R_PointToAngle2(animal.x, animal.y, x, y)
+    end
+
+    local function avanzar(animal)
+        local v = animal.viaje
+        v.tic = v.tic + 1
+
+        local parte = v.tic*FRACUNIT/v.total
+        local x = animal.x + FixedMul(v.x - animal.x, parte)
+        local y = animal.y + FixedMul(v.y - animal.y, parte)
+        local z
+
+        if v.alto ~= nil then                       -- vuela
+            z = animal.z + FixedMul(v.z - animal.z, parte)
+                + 4*v.alto*FixedMul(parte, FRACUNIT - parte)
+        else                                        -- va a saltitos
+            z = suelo(x, y) + 14*abs(sin(v.tic*ANG1*15))
+        end
+
+        if v.tic >= v.total then
+            x, y, z = v.x, v.y, v.z
+            animal.x, animal.y, animal.z, animal.viaje = x, y, z, nil
+        end
+        P_MoveOrigin(animal.mo, x, y, z)
+    end
+
+    addHook("ThinkFrame", function()
+        local player = consoleplayer
+        if gamemap ~= fonoIsla.mapa or player == nil
+        or player.mo == nil or player.mo.valid ~= true then
+            return
+        end
+
+        if leveltime % 2 == 0 then salpicar() end
+
+        for i, mariposa in ipairs(mariposas) do
+            revolotear(mariposa, i, player.mo)
+        end
+
+        for i, animal in ipairs(animales) do
+            if animal.viaje == nil then
+                local cerca = lejania(animal.x, animal.y, player.mo) < SUSTO
+
+                -- Las aves pasean de a una; los demas, mas seguido.
+                local pausa = animal.casa and 160 or #animales*70
+                if cerca or (leveltime + i*70) % pausa == 0 then
+                    partir(animal, i, player.mo, cerca)
+                end
+            end
+
+            -- Quieto muestra el primer cuadro; en viaje, los otros tres.
+            if animal.viaje ~= nil then
+                avanzar(animal)
+                animal.mo.frame = 1 + leveltime/3 % 3
+            else
+                animal.mo.frame = A
+            end
+        end
+    end)
+end
+-- === FIN VIDA DE LA ISLA ===

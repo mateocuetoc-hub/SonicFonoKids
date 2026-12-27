@@ -193,6 +193,19 @@ def chorro(x, y, cuadro):
     return (0, 0, 0, 0)
 
 
+def mariposa(x, y, color, cerrada):
+    """Mariposa de 32x32: SRB2 no trae. Alas abiertas o casi juntas."""
+    dx = abs(x-15.5) / (0.45 if cerrada else 1)
+    if abs(x-15.5) < 1.5 and 8 <= y < 25:
+        return (70, 40, 26, 255)
+    for cx, cy, r in ((8, 11, 7.5), (6.5, 21, 5.5)):
+        d = math.hypot(dx-cx, y-cy)
+        if d < r:
+            return (*(BLANCO if d < 2 else tono(color, -50 if d > r-1.5
+                                                else 0)), 255)
+    return (0, 0, 0, 0)
+
+
 def texturas():
     return {
         "Flats/FNCALIP.png": png(64, lambda x, y: camino(x, y, CALIPSO)),
@@ -228,6 +241,11 @@ def texturas():
         f"Sprites/FFUE{letra}0.png": png_transparente(
             128, 96, lambda x, y, n=n: chorro(x, y, n))
         for n, letra in enumerate("ABCD")
+    } | {
+        f"Sprites/FMAR{'ABCDEF'[2*c + n]}0.png": png_transparente(
+            32, 32, lambda x, y, color=color, n=n: mariposa(x, y, color, n))
+        for c, color in enumerate((DORADO, (232, 128, 176), CALIPSO))
+        for n in range(2)
     } | {
         f"Sprites/FPLA{cuadro}0.png": png_transparente(
             48, 48, lambda x, y, color=color: planta(x, y, color))
