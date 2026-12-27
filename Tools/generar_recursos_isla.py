@@ -69,6 +69,36 @@ def arbol(x, y):
     return (0, 0, 0, 0)
 
 
+def tobogan(x, y):
+    """Flechas blancas sobre amarillo, que apuntan hacia abajo."""
+    franja = (y - abs(x-31.5)*0.6) % 32
+    return tono(BLANCO if franja < 9 else DORADO, -30 if x in (0, 63) else 0)
+
+
+def planta(x, y, petalo):
+    """Mata de 48x48: tres flores del color dado, u hongo si no hay color."""
+    if petalo is None:
+        d = math.hypot((x-23.5)*0.8, y-30)
+        if y < 31 and d < 15:
+            punto = any(math.hypot(x-a, y-b) < 3
+                        for a, b in ((16, 25), (25, 20), (32, 26)))
+            return (*(BLANCO if punto else tono(ROJO, -40 if d > 13 else 0)), 255)
+        if 31 <= y and abs(x-23.5) < 6:
+            return (*tono(CREMA, -26 if x > 25 else 0), 255)
+        return (0, 0, 0, 0)
+    for cx, cy in ((12, 24), (24, 15), (36, 25)):
+        d = math.hypot(x-cx, y-cy)
+        if d < 3:
+            return (*DORADO, 255)
+        if d < 5.5 + 2*math.cos(5*math.atan2(y-cy, x-cx)):
+            return (*petalo, 255)
+        if abs(x-cx) < 1.2 and y > cy:
+            return (58, 126, 52, 255)
+    if y > 38 and abs(x-23.5) < 20 - (47-y)*0.9 + 3*math.sin(x):
+        return (*tono((66, 150, 62), -20 if y > 44 else 0), 255)
+    return (0, 0, 0, 0)
+
+
 def texturas():
     return {
         "Flats/FNCALIP.png": png(64, lambda x, y: camino(x, y, CALIPSO)),
@@ -87,6 +117,13 @@ def texturas():
         "Textures/FNARCOR.png": png_transparente(256, 256, lambda x, y: arco(
             x, y, (ROJO, DORADO, (66, 150, 62), CALIPSO, AZUL, BLANCO), 22)),
         "Sprites/FARBA0.png": png_transparente(128, 128, arbol),
+        "Flats/FNCREMA.png": png(64, lambda x, y: camino(
+            x, y, tono(CREMA, -44))),
+        "Flats/FNTOBO.png": png(64, tobogan),
+    } | {
+        f"Sprites/FPLA{cuadro}0.png": png_transparente(
+            48, 48, lambda x, y, color=color: planta(x, y, color))
+        for cuadro, color in zip("ABCD", (ROJO, BLANCO, (232, 128, 176), None))
     }
 
 

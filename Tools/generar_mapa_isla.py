@@ -19,6 +19,7 @@ TECHO, MAR, HONDO = 2048, -24, 24
 # Tags que leen Lua/main.lua y las pruebas.
 TIERRA, PLAZA, RIO, PUENTE, CIRCUITO = 500, 510, 540, 541, 550
 FERIA, BOSQUE = 520, 530
+SENDA, MIRADOR, TOBOGAN, GRADA = 560, 561, 562, 563
 PILAR, AGUA, BORDE = 580, 590, 599
 
 COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
@@ -30,7 +31,6 @@ COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
 
 # Lomas y mesetas: x, y, altura, radio plano, radio total.
 RELIEVE = [
-    (0, 2560, 128, 512, 1280),          # aqui ira el Mirador
     (-1280, -768, 104, 0, 768),
     (-2816, -1024, 48, 640, 1280),      # La Feria
     (-2560, 832, 80, 960, 1408),        # Bosque de los Sonidos
@@ -51,7 +51,24 @@ CAMINOS = [
     ("FNROJO", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
     ("FNAZUL", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
     ("FNAZUL", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
+    ("FNCREMA", SENDA, [(0, 384), (0, 704)]),
+    ("FNCREMA", SENDA, [(0, 640), (384, 1024)]),        # hacia la rampa
 ]
+
+# Mirador: x0, y0, x1, y1, piso, tag y plano de altura (A, B, D), donde
+# z = A*x + B*y + D. Se sube por la rampa o las gradas; se baja en tobogan.
+A1, B1, T1 = 280/1408, -104/512, 384/1152
+CERRO = [
+    (-512, 1920, 256, 2432, "FNPATH", MIRADOR, (0, 0, 432)),
+    (-512, 2432, -256, 2688, "FNPATH", MIRADOR, (0, 0, 432)),
+    (256, 1024, 512, 2432, "FNCREMA", MIRADOR, (0, A1, 48 - 1024*A1)),
+    (256, 2432, 512, 2688, "FNCREMA", MIRADOR, (0, 0, 328)),
+    (-256, 2432, 256, 2688, "FNCREMA", MIRADOR, (B1, 0, 328 - 256*B1)),
+    (-128, 768, 128, 1920, "FNTOBO", TOBOGAN, (0, T1, 48 - 768*T1)),
+    (-192, 768, -128, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
+    (128, 768, 192, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
+] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "FNPLANK", GRADA,
+      (0, 0, 125 + 77*i)) for i in range(4)]
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
 PUENTE_X, PUENTE_Y = (2432, 2688), (1088, 1472)
@@ -158,6 +175,9 @@ def piso(x, y):
     for px, py in PILARES:
         if px < x < px+C and py < y < py+C:
             return "FNPLANK", PILAR, "pilar"
+    for i, (x0, y0, x1, y1, textura, tag, _) in enumerate(CERRO):
+        if x0 < x < x1 and y0 < y < y1:
+            return textura, tag, i
     for (cx, cy), tag, textura, *_ in PORTALES:
         if max(abs(x-cx), abs(y-cy)) < 128:
             return textura, tag, "portal"
@@ -182,6 +202,9 @@ def piso(x, y):
 
 
 def altura(x, y, tipo):
+    if isinstance(tipo, int):           # pieza del Mirador
+        a, b, d = CERRO[tipo][-1]
+        return a*x + b*y + d
     if tipo == "mar":
         return MAR
     if tipo == "pilar":

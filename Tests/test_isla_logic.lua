@@ -18,6 +18,8 @@ sfx_fndrum, sfx_fnbell = 1, 2
 fonoFlujoSesion = {mapaEducativo = 100}
 
 MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
+MT_FONO_PLANTA, S_FONO_PLANTA, SPR_FPLA, MT_RING = 9, 3, 3, 10
+MF_NOBLOCKMAP, MF_NOTHINK = 0, 0
 MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
 fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
 detectives = {ordenRecorrido = {"MA", "PA", "BA", "ME"}}
@@ -31,10 +33,12 @@ function COM_AddCommand(nombre, f) comandos[nombre] = f end
 function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
 function P_IsObjectOnGround() return enSuelo end
 function S_StartSoundAtVolume(_, sonido) assert(sonido) end
-function R_PointInSubsector() return {sector = {floorheight = 104*FRACUNIT}} end
+local pasto = {tag = 500, floorpic = "FNGRASS", floorheight = 104*FRACUNIT}
+function R_PointInSubsector() return {sector = pasto} end
+function P_FloorzAtPos() return 104*FRACUNIT end
 function P_SetOrigin(mo, x, y, z) mo.x, mo.y, mo.z = x, y, z end
-function P_SpawnMobj(_, _, _, tipo)
-    assert(tipo)
+function P_SpawnMobj(x, y, _, tipo)
+    assert(x and y and tipo)
     creados = creados + 1
     return {valid = true, renderflags = 0}
 end
@@ -76,7 +80,7 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 59 and hud() == nil)
+assert(mo.x == 0 and creados == 61 + 8 + 46 + 21*21 and hud() == nil)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")

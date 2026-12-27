@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LUA = shutil.which("lua5.4") or shutil.which("lua5.3")
 MAR, TIERRA, PILAR, AGUA, BORDE = -24, 500, 580, 590, 599
+MIRADOR, TOBOGAN, GRADA = 561, 562, 563
 
 
 class IslaTests(unittest.TestCase):
@@ -106,10 +107,13 @@ class IslaTests(unittest.TestCase):
         for s in self.sectors:
             pendiente = math.hypot(s.get("floorplane_a", 0),
                                    s.get("floorplane_b", 0))
-            self.assertLess(pendiente, 0.25)
+            if s["id"] == TOBOGAN:      # aqui si queremos resbalar
+                self.assertAlmostEqual(pendiente, 1/3, places=5)
+            else:
+                self.assertLess(pendiente, 0.25)
 
     def test_escalones_se_suben_caminando(self):
-        """Sin grietas, y todo desnivel mide 24 o menos, salvo los pilares."""
+        """Sin grietas, y todo desnivel mide 24 o menos, salvo pilares y Mirador."""
         for linea in self.linedefs:
             if "sideback" not in linea:
                 self.assertEqual((linea["special"], linea["blocking"]),
@@ -119,7 +123,7 @@ class IslaTests(unittest.TestCase):
                    for k in ("sidefront", "sideback")]
             tags = {self.sectors[s]["id"] for s in dos}
             self.assertEqual("blocking" in linea, tags == {AGUA, BORDE})
-            if PILAR in tags:
+            if tags & {PILAR, MIRADOR, TOBOGAN, GRADA}:
                 continue
             for v in ("v1", "v2"):
                 p = self.vertexs[int(linea[v])]
@@ -128,6 +132,37 @@ class IslaTests(unittest.TestCase):
                 if abs(a-b) > 0.01:
                     self.assertIn("texturebottom",
                                   self.sidedefs[int(linea["sidefront"])])
+
+    def test_mirador(self):
+        """La rampa y el tobogan calzan sin escalon; las gradas se saltan."""
+        def alto(x, y):
+            return self.en(x+.01, y+.01)[1]
+
+        rampa = [(384, 1000), (384, 1030), (384, 2425), (384, 2440),
+                 (250, 2560), (-250, 2560), (-260, 2560), (-260, 2400)]
+        bajada = [(0, 1930), (0, 1915), (0, 775), (0, 760)]
+        for (a, b) in zip(rampa[::2] + bajada[::2], rampa[1::2] + bajada[1::2]):
+            if a != (250, 2560):
+                self.assertLess(abs(alto(*a) - alto(*b)), 8, (a, b))
+        self.assertLess(abs(alto(262, 2560) - alto(250, 2560)), 8)
+        self.assertEqual((alto(384, 900), alto(0, 2000)), (48, 432))
+
+        gradas = [alto(x, 2176) for x in (-1100, -960, -832, -704, -576, -448)]
+        for a, b in zip(gradas, gradas[1:]):
+            self.assertTrue(24 < b-a < 90, gradas)      # el salto llega a 95
+
+    def test_anillos_en_tierra_firme(self):
+        lua = (ROOT/"Lua/main.lua").read_text()
+        isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
+        bloque = isla.split("local anillos = {", 1)[1].split("\n    }\n", 1)[0]
+        filas = [tuple(map(int, f)) for f in re.findall(
+            r"\{(-?\d+), (-?\d+), (-?\d+), (-?\d+), (\d+)\}", bloque)]
+        self.assertEqual(len(filas), 9)
+        for x1, y1, x2, y2, n in filas:
+            for i in range(n):
+                x, y = x1+(x2-x1)*i/(n-1), y1+(y2-y1)*i/(n-1)
+                self.assertIn(self.en(x+.5, y+.3)[0],
+                              (530, 520, 540, 550, 561, 562, 563), (x, y))
 
     def test_lugares(self):
         lugares = {
@@ -178,11 +213,11 @@ class IslaTests(unittest.TestCase):
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
         adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 51)
+        self.assertEqual(len(adornos), 61)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
-            self.assertIn(tag, (TIERRA, 510), (x, y))
+            self.assertIn(tag, (TIERRA, 510, MIRADOR), (x, y))
 
         # Los puntos de regreso estan en su camino, fuera del portal.
         regresos = re.findall(r"x = (-?\d+), y = (-?\d+), angulo", isla)
