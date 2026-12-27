@@ -3960,7 +3960,8 @@ local function fonoIrAlJuegoLibre(player)
 
     CONS_Printf(player, "Todas las actividades fueron completadas.")
     CONS_Printf(player, "Premio desbloqueado: juego libre en Greenflower Zone Act 1.")
-    CONS_Printf(player, "Duracion: " .. tostring(fonoFlujoSesion.duracionJuegoSegundos) .. " segundos.")
+    CONS_Printf(player, "Duracion: " .. tostring(fonoFlujoSesion.segundosPremio
+        or fonoFlujoSesion.duracionJuegoSegundos) .. " segundos.")
 
     G_SetCustomExitVars(fonoFlujoSesion.mapaJuego, 1)
     G_ExitLevel()
@@ -4092,7 +4093,9 @@ addHook("MapLoad", function()
     if fonoFlujoSesion.fase == "cambiando_juego"
     and gamemap == fonoFlujoSesion.mapaJuego then
         fonoFlujoSesion.fase = "juego"
-        fonoFlujoSesion.tiempoJuegoRestante = fonoFlujoSesion.duracionJuegoSegundos * TICRATE
+        fonoFlujoSesion.tiempoJuegoRestante = TICRATE
+            * (fonoFlujoSesion.segundosPremio
+            or fonoFlujoSesion.duracionJuegoSegundos)
         fonoFlujoSesion.avisoTreintaSegundos = false
         return
     end
@@ -5299,6 +5302,14 @@ function detectives.premioDisponible()
         and #recorrido.reportes == #detectives.ordenRecorrido)
 end
 
+-- El recorrido completo da todo el juego libre; una silaba suelta, un quinto
+-- (con los 5 minutos normales: 1 minuto por silaba).
+function detectives.segundosPremio()
+    local total = fonoFlujoSesion.duracionJuegoSegundos
+    if detectives.recorrido ~= nil then return total end
+    return max(1, total / 5)
+end
+
 function detectives.menuFinalVisible()
 
     if gamemap ~= detectives.mapa then
@@ -5386,14 +5397,14 @@ addHook("HUD", function(v, player)
 
     v.drawString(
         160, 106,
-        "2 - VOLVER AL INICIO",
+        fonoIsla.viaje and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
         0,
         "thin-center"
     )
 
     if detectives.premioDisponible() then
 
-        local segundos = fonoFlujoSesion.duracionJuegoSegundos
+        local segundos = detectives.segundosPremio()
         local duracion = tostring(segundos) .. " S"
 
         if segundos % 60 == 0 then
@@ -5459,6 +5470,7 @@ addHook("KeyDown", function(evento)
 
     if opcion == "3" then
         fonoFlujoSesion.origenPremio = "detectives"
+        fonoFlujoSesion.segundosPremio = detectives.segundosPremio()
         fonoFlujoSesion.activo = true
 
         fonoIrAlJuegoLibre(player)
@@ -5487,7 +5499,7 @@ addHook("KeyDown", function(evento)
         COM_BufInsertText(player, "map MAPA1")
     else
         detectives.recorrido = nil
-        COM_BufInsertText(player, "map MAPA0")
+        COM_BufInsertText(player, "map " .. fonoIsla.regreso())
     end
 
     return true
@@ -6803,6 +6815,38 @@ do
         flags = MF_NOGRAVITY
     }
 
+    freeslot("SPR_FARB", "S_FONO_ARBOL", "MT_FONO_ARBOL")
+
+    states[S_FONO_ARBOL] = {
+        sprite = SPR_FARB,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_ARBOL
+    }
+
+    mobjinfo[MT_FONO_ARBOL] = {
+        spawnstate = S_FONO_ARBOL,
+        radius = 16*FRACUNIT,
+        height = 128*FRACUNIT,
+        flags = MF_NOGRAVITY
+    }
+
+    freeslot("SPR_FPLA", "S_FONO_PLANTA", "MT_FONO_PLANTA")
+
+    states[S_FONO_PLANTA] = {
+        sprite = SPR_FPLA,
+        frame = A|FF_FULLBRIGHT,
+        tics = -1,
+        nextstate = S_FONO_PLANTA
+    }
+
+    mobjinfo[MT_FONO_PLANTA] = {
+        spawnstate = S_FONO_PLANTA,
+        radius = 16*FRACUNIT,
+        height = 48*FRACUNIT,
+        flags = MF_NOGRAVITY|MF_NOBLOCKMAP|MF_NOTHINK
+    }
+
     local ESPERA = TICRATE               -- un segundo quieto en el portal
 
     -- tag: piso del portal en Tools/generar_mapa_isla.py.
@@ -6819,17 +6863,27 @@ do
             x = -2432, y = -1024, angulo = 0}
     }
 
+    -- Bosque de los Sonidos: una puerta por silaba, con su dibujo al fondo.
+    -- La del centro tiene los cuatro dibujos: es el recorrido completo.
+    for i, dato in ipairs({{"MA", "mano"}, {"PA", "pato"}, {"TODAS"},
+        {"BA", "ballena"}, {"ME", "mesa"}}) do
+        table.insert(portales, {tag = 531 + i, gamemap = 101, mapa = "MAPA1",
+            nombre = dato[2] and "SONIDO " .. dato[1] or "RECORRIDO COMPLETO",
+            silaba = dato[1], dibujo = dato[2],
+            x = -2304, y = 320*i - 128, angulo = 0})
+    end
+
     -- Tipo, x, y, desfase x, desfase y, escala.
     local adornos = {
         {MT_FONO_CAMPANA, 2944, 896, 48, 128, 2},
         {MT_FONO_PALMERA, 2944, 1664, 72, 192, 1},
         {MT_FONO_JARDINERA, 2304, 992, 48, 48, 1},
         {MT_FONO_JARDINERA, 2304, 1568, 48, 48, 1},
-        {MT_FONO_ESTANTARTE, 128, 448, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 384, 704, 48, 128, 1},
         {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
-        {MT_FONO_JARDINERA, -192, 416, 48, 48, 1},
+        {MT_FONO_JARDINERA, -320, 640, 48, 48, 1},
         {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
-        {MT_FONO_PALMERA, -416, 224, 72, 192, 1},
+        {MT_FONO_PALMERA, -704, 320, 72, 192, 1},
         {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
         {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
         {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
@@ -6858,14 +6912,100 @@ do
         {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
         {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
         {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
-        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1}
+        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1},
+        {MT_FONO_ARBOL, -3200, 832, 64, 128, 6},
+        {MT_FONO_ARBOL, -2944, 0, 64, 128, 3},
+        {MT_FONO_ARBOL, -2944, 1664, 64, 128, 3},
+        {MT_FONO_ARBOL, -2368, -128, 64, 128, 2},
+        {MT_FONO_ARBOL, -2368, 1792, 64, 128, 2},
+        {MT_FONO_ARBOL, -2048, 320, 64, 128, 2},
+        {MT_FONO_ARBOL, -2048, 1344, 64, 128, 2},
+        {MT_FONO_ARBOL, -1856, 512, 64, 128, 3},
+        {MT_FONO_ARBOL, -1856, 1152, 64, 128, 3},
+        {MT_FONO_ARBOL, -1536, 1216, 64, 128, 2},
+        {MT_FONO_ARBOL, -1536, 448, 64, 128, 2},
+        {MT_FONO_ARBOL, -1216, 1152, 64, 128, 3},
+        {MT_FONO_ARBOL, -1088, 320, 64, 128, 2},
+        {MT_FONO_ESTANTARTE, -448, 1984, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, 208, 2368, 48, 128, 1},
+        {MT_FONO_ESTANTARTE, -448, 2624, 48, 128, 1},
+        {MT_FONO_JARDINERA, -320, 960, 48, 48, 1},
+        {MT_FONO_JARDINERA, 640, 1088, 48, 48, 1},
+        {MT_FONO_ARBOL, 768, 1920, 64, 128, 3},
+        {MT_FONO_ARBOL, 704, 2624, 64, 128, 2},
+        {MT_FONO_ARBOL, -704, 1536, 64, 128, 3},
+        {MT_FONO_ARBOL, -512, 1216, 64, 128, 2},
+        {MT_FONO_ARBOL, -896, 2560, 64, 128, 2}
     }
+
+    -- Filas de anillos: x, y del primero; x, y del ultimo; cantidad.
+    local anillos = {
+        {768, 768, 1280, 1280, 5},
+        {1600, 1280, 2176, 1280, 4},
+        {384, -1152, 384, -1600, 5},
+        {-1088, -192, -1664, -768, 5},
+        {-1088, 832, -1856, 832, 5},
+        {384, 1280, 384, 2304, 6},
+        {128, 2560, -384, 2560, 4},
+        {-960, 2176, -576, 2176, 4},
+        {0, 1792, 0, 896, 8}
+    }
+
+    local function sembrar()
+        for _, fila in ipairs(anillos) do
+            for i = 0, fila[5] - 1 do
+                local x = (fila[1] + (fila[3]-fila[1])*i/(fila[5]-1))*FRACUNIT
+                local y = (fila[2] + (fila[4]-fila[2])*i/(fila[5]-1))*FRACUNIT
+
+                P_SpawnMobj(x, y, 32*FRACUNIT
+                    + P_FloorzAtPos(x, y, 2000*FRACUNIT, 0), MT_RING)
+            end
+        end
+
+        -- Flores y hongos repartidos por el pasto, siempre en el mismo lugar.
+        for i = -10, 10 do
+            for j = -10, 10 do
+                local n = (i*73 + j*151 + i*j*37) % 97 + 97
+                local x = (i*340 + n*7 % 200 - 100)*FRACUNIT
+                local y = (j*320 + n*13 % 200 - 100)*FRACUNIT
+                local sector = R_PointInSubsector(x, y).sector
+
+                if sector.tag == 500 and sector.floorpic == "FNGRASS" then
+                    local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
+
+                    planta.frame = (n % 7 == 0 and 3 or n % 3)|FF_FULLBRIGHT
+                    planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
+                    planta.spritexoffset = 24*FRACUNIT
+                    planta.spriteyoffset = 48*FRACUNIT
+                end
+            end
+        end
+    end
 
     local isla = {espera = 0}
 
     local function portalDe(campo, valor)
         for _, portal in ipairs(portales) do
             if portal[campo] == valor then return portal end
+        end
+        return nil
+    end
+
+    -- Vuelve a la puerta que uso. Si llego por el menu, en el Bosque
+    -- aparece frente a la puerta de su silaba.
+    local function portalDeRegreso()
+        local puerta = fonoIsla.puerta
+        fonoIsla.puerta = nil
+        if puerta ~= nil and puerta.gamemap == fonoIsla.origen then
+            return puerta
+        end
+
+        for _, portal in ipairs(portales) do
+            if portal.gamemap == fonoIsla.origen
+            and (portal.silaba == nil
+            or portal.silaba == detectives.silabaElegida) then
+                return portal
+            end
         end
         return nil
     end
@@ -6882,15 +7022,40 @@ do
             else
                 fonoIsla.viaje = false
                 fonoIsla.origen = nil
+                fonoIsla.puerta = nil
             end
         end
         fonoIsla.directo = false
 
         if gamemap ~= fonoIsla.mapa then return end
 
-        isla.llegada = portalDe("gamemap", fonoIsla.origen)
+        isla.llegada = portalDeRegreso()
+        sembrar()
         fonoIsla.viaje = false
         fonoIsla.origen = nil
+
+        -- Dibujos al fondo de cada puerta del Bosque: se ven por el arco.
+        local function dibujar(palabra, y, z, escala)
+            local dibujo = P_SpawnMobj(-2848*FRACUNIT, y*FRACUNIT,
+                z*FRACUNIT, MT_FONO_DIBUJO)
+
+            dibujo.state = fonoSpriteStates[palabra]
+            dibujo.renderflags = dibujo.renderflags|RF_ABSOLUTEOFFSETS
+            dibujo.spritexoffset = 48*FRACUNIT
+            dibujo.spriteyoffset = 96*FRACUNIT
+            dibujo.scale = escala*FRACUNIT
+        end
+
+        for _, portal in ipairs(portales) do
+            if portal.dibujo ~= nil then
+                dibujar(portal.dibujo, portal.y, 104, 2)
+            elseif portal.silaba ~= nil then
+                dibujar("mano", portal.y - 50, 204, 1)
+                dibujar("pato", portal.y + 50, 204, 1)
+                dibujar("ballena", portal.y - 50, 104, 1)
+                dibujar("mesa", portal.y + 50, 104, 1)
+            end
+        end
 
         for _, dato in ipairs(adornos) do
             local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
@@ -6957,6 +7122,15 @@ do
         fonoIsla.viaje = true
         fonoIsla.origen = portal.gamemap
         fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
+        fonoIsla.puerta = portal
+        if portal.silaba == "TODAS" then
+            detectives.recorrido = {indice = 1, reportes = {}}
+            detectives.silabaElegida = detectives.ordenRecorrido[1]
+        elseif portal.silaba ~= nil then
+            detectives.recorrido = nil
+            detectives.silabaElegida = portal.silaba
+        end
+
         S_StartSoundAtVolume(nil, sfx_fnbell, 200, player)
         COM_BufInsertText(player, "map " .. portal.mapa)
     end)

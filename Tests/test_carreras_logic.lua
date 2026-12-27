@@ -492,4 +492,27 @@ assert(pulsar("5") == nil and sesion.menu_accion_tic == nil)
 hayPremio = true
 assert(pulsar("4") == true and pulsar("4") == true)
 assert(#ordenes == 1 and ordenes[1] == "map MAPA2")
+
+-- Una silaba suelta da un quinto del juego libre; el recorrido, todo.
+max = math.max
+local desde = src:find("function detectives.segundosPremio()", 1, true)
+local hasta = src:find("function detectives.menuFinalVisible()", desde, true)
+assert(load(src:sub(desde, hasta-1)))()
+for _,caso in ipairs({{nil, 300, 60}, {{indice=4}, 300, 300}, {nil, 600, 120}}) do
+    sesion, llamadas = {}, {}
+    detectives.recorrido = caso[1]
+    fonoFlujoSesion.duracionJuegoSegundos = caso[2]
+    assert(pulsar("3") == true and llamadas[1] == "juego")
+    assert(fonoFlujoSesion.segundosPremio == caso[3])
+end
+detectives.recorrido = nil
+
+-- El 2 vuelve al menu, o a la isla si vino desde alla.
+for _,viaje in ipairs({false, true}) do
+    sesion, ordenes = {}, {}
+    fonoIsla.viaje = viaje
+    assert(pulsar("2") == true and #ordenes == 1)
+    assert(ordenes[1] == (viaje and "map MAPA4" or "map MAPA0"))
+end
+fonoIsla.viaje = false
 print("OK premios")
