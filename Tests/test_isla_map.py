@@ -296,6 +296,11 @@ class IslaTests(unittest.TestCase):
                                cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_el_juego_parte_en_la_isla(self):
+        for archivo in ("probar.sh", "run-opengl.sh"):
+            orden = (ROOT/archivo).read_text()
+            self.assertRegex(orden, r"-warp \"?(\$\{1:-)?MAPA4", archivo)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,6 @@ local fonoFlujoSesion
 local fonoReiniciarFlujo
 local fonoCentroActividad
 local fonoLimpiarCheckpointsVisuales
-local fonoLimpiarMuroMeta
 local fonoLimpiarObjetosPares
 local fonoSetHud
 local fonoAplicarSpritePalabra
@@ -61,11 +60,13 @@ local function fonoMapaAparte()
     return gamemap >= 102 and gamemap <= 104
 end
 
--- Recuerda si el nino salio desde la isla, para llevarlo de vuelta.
-local fonoIsla = {mapa = 104, viaje = false, origen = nil}
+-- La isla es el centro del juego: se parte ahi y todo vuelve ahi.
+-- El menu quedo solo para el adulto, con el comando fonomenu.
+-- "origen" recuerda de que nivel viene, para aparecer frente a su portal.
+local fonoIsla = {mapa = 104, origen = nil}
 
 function fonoIsla.regreso()
-    return fonoIsla.viaje and "MAPA4" or "MAPA0"
+    return "MAPA4"
 end
 
 local function fonoRegistrarComando(nombre, accion)
@@ -652,21 +653,13 @@ end)
 -- Objetos educativos tocables
 -- ================================
 
-freeslot("MT_FONO_OBJETO", "MT_FONO_MURO")
+freeslot("MT_FONO_OBJETO")
 
 mobjinfo[MT_FONO_OBJETO] = {
     spawnstate = mobjinfo[MT_RING].spawnstate,
     radius = 16*FRACUNIT,
     height = 32*FRACUNIT,
     flags = MF_SPECIAL|MF_NOGRAVITY
-}
-
--- Bloque invisible y solido para cerrar fisicamente la meta educativa.
-mobjinfo[MT_FONO_MURO] = {
-    spawnstate = mobjinfo[MT_THOK].spawnstate,
-    radius = 64*FRACUNIT,
-    height = 256*FRACUNIT,
-    flags = MF_SOLID|MF_NOGRAVITY
 }
 
 local objetosFono = {}
@@ -2334,6 +2327,23 @@ crearSiguienteParFono = function(player)
         fonoSetHud(player, lineaHud1, lineaHud2, TICRATE * 10)
     end
 
+    -- Si el nino se quedo donde van los dibujos, salen al otro lado del
+    -- claro y queda mirandolos. Si no, tocaria uno sin querer elegirlo.
+    local centro = fonoCentroActividad
+
+    if centro ~= nil and fonoFlujoSesion.activo == true
+    and gamemap == fonoFlujoSesion.mapaEducativo then
+        local x = centro.x + 120*cos(centro.angle)
+        local y = centro.y + 120*sin(centro.angle)
+
+        if R_PointToDist2(player.mo.x, player.mo.y, x, y)
+        < 160*FRACUNIT then
+            centro.angle = centro.angle + ANGLE_180
+            player.mo.angle = R_PointToAngle2(player.mo.x, player.mo.y,
+                2*centro.x - x, 2*centro.y - y)
+        end
+    end
+
     -- Ojo: usamos este orden porque ya quedo probado que coincide
     -- con izquierda/derecha real dentro del juego.
     crearObjetoFonoPar(player, izquierda, 1)
@@ -3476,58 +3486,60 @@ addHook("HUD", function(v, player)
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
 
+-- "La vuelta al cerro": seis claros alrededor de una laguna, y al centro
+-- un cerro con la meta. El mapa sale de Tools/generar_mapa_aventura.py.
 local fonoMapaAventura = {
     sectorInicio = 100,
-    sectorMeta = 160,
+    sectorPuente = 161,
+    sectorMeta = 170,
     checkpointsTotal = 5,
-    inicioX = -7072 * FRACUNIT,
-    inicioY = 0,
+    inicioX = 0,
+    inicioY = -1840 * FRACUNIT,
     inicioZ = 0,
-    limiteBloqueoMetaX = 4624 * FRACUNIT,
-    limiteMetaX = 4768 * FRACUNIT
+    inicioAngulo = ANGLE_90
 }
 
+-- Un checkpoint en cada camino, mirando al claro que sigue.
 local fonoCheckpointsMapa = {
     {
-        x = -6272 * FRACUNIT,
-        y = 0,
+        x = -781 * FRACUNIT,
+        y = -1189 * FRACUNIT,
         z = 0,
-        siguienteX = -5248 * FRACUNIT,
-        siguienteY = 0
+        siguienteX = -1420 * FRACUNIT,
+        siguienteY = -820 * FRACUNIT
     },
     {
-        x = -4224 * FRACUNIT,
-        y = 192 * FRACUNIT,
+        x = -1420 * FRACUNIT,
+        y = 82 * FRACUNIT,
         z = 0,
-        siguienteX = -2944 * FRACUNIT,
-        siguienteY = 512 * FRACUNIT
+        siguienteX = -1420 * FRACUNIT,
+        siguienteY = 820 * FRACUNIT
     },
     {
-        x = -1920 * FRACUNIT,
-        y = 256 * FRACUNIT,
+        x = -639 * FRACUNIT,
+        y = 1271 * FRACUNIT,
         z = 0,
-        siguienteX = -640 * FRACUNIT,
-        siguienteY = -512 * FRACUNIT
+        siguienteX = 0,
+        siguienteY = 1640 * FRACUNIT
     },
     {
-        x = 384 * FRACUNIT,
-        y = -384 * FRACUNIT,
+        x = 781 * FRACUNIT,
+        y = 1189 * FRACUNIT,
         z = 0,
-        siguienteX = 1920 * FRACUNIT,
-        siguienteY = -704 * FRACUNIT
+        siguienteX = 1420 * FRACUNIT,
+        siguienteY = 820 * FRACUNIT
     },
     {
-        x = 3264 * FRACUNIT,
-        y = 0,
+        x = 1420 * FRACUNIT,
+        y = -82 * FRACUNIT,
         z = 0,
-        siguienteX = 4224 * FRACUNIT,
-        siguienteY = 0
+        siguienteX = 1420 * FRACUNIT,
+        siguienteY = -820 * FRACUNIT
     }
 }
 
 local fonoCheckpointsVisuales = {}
 local fonoIndiceCheckpointVisual = {}
-local fonoMuroMeta = {}
 
 fonoLimpiarCheckpointsVisuales = function()
     for i = 1, #fonoCheckpointsVisuales do
@@ -3555,33 +3567,6 @@ local function fonoCrearCheckpointsVisuales()
                 datos.siguienteX, datos.siguienteY)
             fonoIndiceCheckpointVisual[checkpoint] = i
             table.insert(fonoCheckpointsVisuales, checkpoint)
-        end
-    end
-end
-
-fonoLimpiarMuroMeta = function()
-    for i = 1, #fonoMuroMeta do
-        local bloque = fonoMuroMeta[i]
-
-        if bloque ~= nil and bloque.valid then
-            P_RemoveMobj(bloque)
-        end
-    end
-
-    fonoMuroMeta = {}
-end
-
-
-local function fonoCrearMuroMeta()
-    fonoLimpiarMuroMeta()
-
-    -- Siete bloques superpuestos cierran todo el ancho del ultimo pasillo.
-    for y = -384, 384, 128 do
-        local bloque = P_SpawnMobj(4704 * FRACUNIT, y * FRACUNIT,
-            0, MT_FONO_MURO)
-
-        if bloque ~= nil then
-            table.insert(fonoMuroMeta, bloque)
         end
     end
 end
@@ -3692,10 +3677,6 @@ fonoReiniciarFlujo = function()
     if fonoLimpiarCheckpointsVisuales ~= nil then
         fonoLimpiarCheckpointsVisuales()
     end
-
-    if fonoLimpiarMuroMeta ~= nil then
-        fonoLimpiarMuroMeta()
-    end
 end
 
 local fonoActividadesAventura = {
@@ -3704,7 +3685,9 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA MA",
         sector = 100,
         checkpoint = 101,
-        centro = { x = -6784 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        -- Un poco a la derecha: deja a la vista el cerro y la salida.
+        centro = { x = 0, y = -1640 * FRACUNIT,
+            z = 0, angle = 60 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "MA", fonoDefinicionesPares.MA, "ETAPA 1/6: Silaba inicial MA")
         end
@@ -3714,7 +3697,8 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA PA",
         sector = 110,
         checkpoint = 111,
-        centro = { x = -5248 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = -1420 * FRACUNIT, y = -820 * FRACUNIT,
+            z = 0, angle = 150 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "PA", fonoDefinicionesPares.PA, "ETAPA 2/6: Silaba inicial PA")
         end
@@ -3724,8 +3708,8 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA BA",
         sector = 120,
         checkpoint = 121,
-        centro = { x = -2944 * FRACUNIT, y = 512 * FRACUNIT,
-            z = 0, angle = 0 },
+        centro = { x = -1420 * FRACUNIT, y = 820 * FRACUNIT,
+            z = 0, angle = 90 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "BA", fonoDefinicionesPares.BA, "ETAPA 3/6: Silaba inicial BA")
         end
@@ -3735,8 +3719,8 @@ local fonoActividadesAventura = {
         nombreCorto = "ANIMALES",
         sector = 130,
         checkpoint = 131,
-        centro = { x = -640 * FRACUNIT, y = -512 * FRACUNIT,
-            z = 0, angle = 0 },
+        centro = { x = 0, y = 1640 * FRACUNIT,
+            z = 0, angle = 30 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "animal", fonoDefinicionesPares.animal, "ETAPA 4/6: Vocabulario ANIMALES")
         end
@@ -3746,7 +3730,8 @@ local fonoActividadesAventura = {
         nombreCorto = "COMIDAS",
         sector = 140,
         checkpoint = 150,
-        centro = { x = 1920 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = 1420 * FRACUNIT, y = 820 * FRACUNIT,
+            z = 0, angle = -30 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "comida", fonoDefinicionesPares.comida, "ETAPA 5/6: Vocabulario COMIDAS")
         end
@@ -3756,7 +3741,8 @@ local fonoActividadesAventura = {
         nombreCorto = "TRANSPORTES",
         sector = 160,
         checkpoint = nil,
-        centro = { x = 4224 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = 1420 * FRACUNIT, y = -820 * FRACUNIT,
+            z = 0, angle = -90 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "transporte", fonoDefinicionesPares.transporte, "ETAPA 6/6: Vocabulario TRANSPORTES")
         end
@@ -3824,14 +3810,13 @@ local function fonoAvisarPasoBloqueado(player, titulo, mensaje)
 end
 
 local function fonoPrepararMeta(player)
-    fonoLimpiarMuroMeta()
     fonoFlujoSesion.fase = "meta_lista"
 
     CONS_Printf(player, "Todas las actividades fueron completadas.")
-    CONS_Printf(player, "Meta desbloqueada: avanza hasta el final del recorrido.")
+    CONS_Printf(player, "Meta desbloqueada: cruza el puente y sube al cerro.")
 
     if fonoSetHud ~= nil then
-        fonoSetHud(player, "¡META DESBLOQUEADA!", "LLEGA AL FINAL", TICRATE * 8)
+        fonoSetHud(player, "¡META DESBLOQUEADA!", "SUBE AL CERRO", TICRATE * 8)
     end
 end
 
@@ -3877,13 +3862,12 @@ local function fonoIniciarCicloEducativo(player, esReinicioAutomatico)
     fonoReiniciarFlujo()
     fonoFlujoSesion.activo = true
     fonoCrearCheckpointsVisuales()
-    fonoCrearMuroMeta()
 
     P_SetOrigin(player.mo, fonoMapaAventura.inicioX,
         fonoMapaAventura.inicioY, fonoMapaAventura.inicioZ)
     player.starpostnum = 0
     player.starpostbit = 0
-    player.mo.angle = 0
+    player.mo.angle = fonoMapaAventura.inicioAngulo
     player.mo.momx = 0
     player.mo.momy = 0
     player.mo.momz = 0
@@ -4208,16 +4192,13 @@ addHook("PlayerThink", function(player)
         local actividad = fonoActividadesAventura[indice]
 
         if actividad ~= nil
-        and sectorActual == actividad.sector
-        and not (indice == #fonoActividadesAventura
-        and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX) then
+        and sectorActual == actividad.sector then
             fonoGuardarPosicionSegura(player)
         end
 
         if actividad ~= nil
         and indice == #fonoActividadesAventura
-        and sectorActual == fonoMapaAventura.sectorMeta
-        and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX
+        and sectorActual == fonoMapaAventura.sectorPuente
         and fonoFlujoSesion.fase == "educativa" then
             fonoRegresarAPosicionSegura(player)
             fonoAvisarPasoBloqueado(player, "META BLOQUEADA",
@@ -4260,8 +4241,7 @@ addHook("PlayerThink", function(player)
                 fonoIniciarActividadAventura(player, indice + 1)
             end
         elseif fonoFlujoSesion.fase == "meta_lista"
-        and sectorActual == fonoMapaAventura.sectorMeta
-        and player.mo.x >= fonoMapaAventura.limiteMetaX then
+        and sectorActual == fonoMapaAventura.sectorMeta then
             CONS_Printf(player, "¡Meta alcanzada! Elige tu premio.")
             fonoFlujoSesion.fase = "eligiendo_premio"
         end
@@ -4280,18 +4260,6 @@ do
         return gamemap == fonoFlujoSesion.mapaEducativo
             and fonoFlujoSesion.fase == "eligiendo_premio"
     end
-
-    -- La meta es una salida del motor: a los 3 segundos cambiaba de mapa
-    -- sola, sin esperar la eleccion. Desde aqui solo decide el menu.
-    addHook("MapLoad", function()
-        if gamemap ~= fonoFlujoSesion.mapaEducativo then return end
-
-        for sector in sectors.iterate do
-            if sector.tag == fonoMapaAventura.sectorMeta then
-                sector.specialflags = sector.specialflags & ~SSF_EXIT
-            end
-        end
-    end)
 
     addHook("PlayerCmd", function(player, cmd)
         if cmd == nil or not eligiendo() then return end
@@ -4324,8 +4292,7 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 130, 230, 22, 31)
-        v.drawString(160, 137, fonoIsla.viaje
-            and "3 - VOLVER A LA ISLA" or "3 - VOLVER AL INICIO",
+        v.drawString(160, 137, "3 - VOLVER A LA ISLA",
             0, "thin-center")
     end, "game")
 
@@ -4382,7 +4349,7 @@ addHook("HUD", function(v, player)
     elseif fonoFlujoSesion.fase == "buscando_seccion" then
         estado = "SIGUE A LA PROXIMA SALA"
     elseif fonoFlujoSesion.fase == "meta_lista" then
-        estado = "META ABIERTA: LLEGA AL FINAL"
+        estado = "META ABIERTA: SUBE AL CERRO"
     end
 
     if estado ~= "" then
@@ -5345,7 +5312,7 @@ addHook("HUD", function(v, player)
 
     v.drawString(
         160, 106,
-        fonoIsla.viaje and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+        "2 - VOLVER A LA ISLA",
         0,
         "thin-center"
     )
@@ -5609,8 +5576,7 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 123, 230, 22, 31)
-        v.drawString(160, 130, fonoIsla.viaje
-            and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+        v.drawString(160, 130, "2 - VOLVER A LA ISLA",
             0, "thin-center")
     end
 
@@ -6636,8 +6602,7 @@ do
                 V_YELLOWMAP, "thin-center")
 
             v.drawFill(45, 113, 230, 22, 31)
-            v.drawString(160, 120, fonoIsla.viaje
-                and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+            v.drawString(160, 120, "2 - VOLVER A LA ISLA",
                 0, "thin-center")
             return
         end
@@ -7045,13 +7010,12 @@ do
         isla = {espera = 0}
 
         -- Desde el portal, la aventura parte sola y sin mostrar el menu.
-        -- Por cualquier otro camino, en el menu termina el viaje.
+        -- Por cualquier otro camino, sale el menu del adulto.
         if gamemap == fonoFlujoSesion.mapaEducativo then
             if fonoIsla.directo == true then
                 fonoBienvenidaIniciada = true
                 isla.partir = true
             else
-                fonoIsla.viaje = false
                 fonoIsla.origen = nil
                 fonoIsla.puerta = nil
             end
@@ -7074,7 +7038,6 @@ do
         isla.llegada = portalDeRegreso()
         sembrar()
         florecer()
-        fonoIsla.viaje = false
         fonoIsla.origen = nil
 
         -- Dibujos al fondo de cada puerta del Bosque: se ven por el arco.
@@ -7181,7 +7144,6 @@ do
         if isla.espera < ESPERA then return end
 
         isla.saliendo = true
-        fonoIsla.viaje = true
         fonoIsla.origen = portal.gamemap
         fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
         fonoIsla.puerta = portal

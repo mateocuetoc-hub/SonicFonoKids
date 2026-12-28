@@ -156,7 +156,7 @@ cargar(1) cargar(102) assert(fonoIsla.regreso() == "MAPA4")
 cargar(104) assert(mo.x == -2432*FRACUNIT)
 -- Abrir despues el menu no la parte de nuevo.
 antes = #ordenes
-cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
+cargar(100) assert(#ordenes == antes)
 cargar(104)
 
 -- Cada puerta del Bosque abre su silaba y se vuelve a la misma puerta.
@@ -179,9 +179,9 @@ for i, silaba in ipairs({"MA", "PA", "TODAS", "BA", "ME"}) do
     assert(mo.x == -2304*FRACUNIT and mo.y == (320*i - 128)*FRACUNIT)
 end
 
--- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
-tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
-cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
+-- Aunque el adulto pase por el menu, todo termina en la isla.
+tics(35, 542) cargar(103)
+cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA4")
 
 -- Comandos del adulto.
 comandos.fonoisla(consoleplayer) assert(ultima() == "map MAPA4")
@@ -193,7 +193,8 @@ cargar(1) comandos.fonoisla(consoleplayer)
 cargar(104) assert(mo.x == 0)
 comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 
--- El menu y el final del rio usan la isla.
+-- El menu y el final de cada nivel usan la isla.
+assert(not src:find("VOLVER AL INICIO", 1, true))
 assert(src:find('["5"] = "MAPA4"', 1, true))
 assert(src:find('"5: ISLA FONOKIDS"', 1, true))
 local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")
