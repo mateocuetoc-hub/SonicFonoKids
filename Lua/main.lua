@@ -7457,3 +7457,332 @@ do
     end)
 end
 -- === FIN VIDA DE LA ISLA ===
+
+-- === JUNIO SONIC ===
+-- Las mecanicas del mod Junio Sonic 1.3 (Open Assets), adaptadas para
+-- ninos: Peelout (Lach), Dash Mode (Wolfy, Iceman404 y MotdSpork), y
+-- bolita y Bullet Dash (Tatsuru y MotdSpork).
+do
+    freeslot("sfx_plchrg", "sfx_plrles", "sfx_tcurl", "sfx_spnwnd",
+        "sfx_tdash")
+    sfxinfo[sfx_plchrg].caption = "Peelout"
+    sfxinfo[sfx_plrles].caption = "Peelout"
+    sfxinfo[sfx_tcurl].caption = "Bolita"
+    sfxinfo[sfx_spnwnd].caption = "Bullet Dash"
+    sfxinfo[sfx_tdash].caption = "Bullet Dash"
+
+    -- Cada una se prende y apaga jugando: fonojunio bullet
+    local usa = {peelout = true, dash = true, bolita = true, bullet = true}
+
+    local SKIN = "fonojunio"
+    -- Aventura, Detectives y Rio: ahi se toca con calma, sin turbo.
+    local SIN_TURBO = {[100] = true, [101] = true, [103] = true}
+    -- El original llega a 80. Aqui 60, lo mismo que ya corria el thok.
+    local TOPE = 60*FRACUNIT
+    local RACHA = 3*TICRATE              -- corriendo rapido, enciende el Dash
+    local LLENA = 6*TICRATE/5            -- la bala se suelta sola
+
+    -- El motor guarda la velocidad de un mapa a otro: hay que devolverla.
+    local function normal(player)
+        player.normalspeed = skins[SKIN].normalspeed
+        player.jumpfactor = skins[SKIN].jumpfactor
+        player.charflags = player.charflags & ~SF_RUNONWATER
+    end
+
+    local function puede(player)
+        return player.mo ~= nil and player.mo.valid
+            and player.mo.skin == SKIN and not SIN_TURBO[gamemap]
+            and player.playerstate == PST_LIVE
+            and player.powers[pw_carry] == 0
+            and not player.exiting and not P_PlayerInPain(player)
+    end
+
+    local function polvo(player, fuerza)
+        local mo = player.mo
+
+        for i = 0, leveltime % 3 do
+            local grano = P_SpawnMobjFromMobj(mo, 0, 0, 0, MT_SPINDUST)
+
+            grano.scale = 2*mo.scale/3
+            P_SetObjectMomZ(grano, fuerza/50 + P_RandomKey(4)*FRACUNIT, false)
+            P_InstaThrust(grano,
+                player.drawangle + P_RandomRange(-30, 30)*ANG1,
+                -(fuerza/12 + P_RandomRange(1, 8)*FRACUNIT))
+        end
+    end
+
+    -- Quieto y con el boton de giro: carga el Peelout, no el Spindash.
+    addHook("SpinSpecial", function(player)
+        if not puede(player) or not usa.peelout then return end
+
+        local mo = player.mo
+        local cuesta = mo.standingslope
+
+        if (player.pflags & (PF_SPINDOWN|PF_SPINNING|PF_SLIDING
+            |PF_FULLSTASIS)) ~= 0
+        or player.speed >= 5*mo.scale or mo.momz ~= 0
+        or not P_IsObjectOnGround(mo)
+        or cuesta ~= nil and abs(cuesta.zdelta) >= FRACUNIT/2 then
+            return
+        end
+
+        mo.momx, mo.momy = player.cmomx, player.cmomy
+        player.junio_carga = player.mindash
+        S_StartSound(mo, sfx_plchrg)
+        return true
+    end)
+
+    local function peelout(player)
+        local mo = player.mo
+        local carga = player.junio_carga
+
+        if (player.pflags & (PF_SPINNING|PF_SLIDING|PF_FULLSTASIS)) ~= 0
+        or not P_IsObjectOnGround(mo) then
+            player.junio_carga = nil
+            return
+        end
+
+        if (player.pflags & PF_SPINDOWN) == 0 then       -- solto: a correr
+            player.junio_carga = nil
+            player.normalspeed = max(player.normalspeed, carga)
+            -- Con la carga llena parte altiro en Dash Mode.
+            if carga >= TOPE then player.junio_racha = RACHA end
+            P_InstaThrust(mo, mo.angle, FixedMul(carga, mo.scale))
+            S_StartSound(mo, sfx_plrles)
+            return
+        end
+
+        if (player.cmd.buttons & BT_JUMP) ~= 0 then      -- cambia a Spindash
+            player.junio_carga = nil
+            player.pflags = player.pflags
+                | PF_JUMPDOWN|PF_STARTDASH|PF_SPINNING
+            player.dashspeed = min(carga, player.maxdash)
+            mo.state = S_PLAY_SPINDASH
+            S_StartSound(mo, sfx_spndsh)
+            return
+        end
+
+        if carga < TOPE then
+            carga = min(carga + FRACUNIT, TOPE)
+            player.junio_carga = carga
+            if carga == TOPE then S_StartSound(mo, sfx_cdfm40) end
+        end
+
+        -- Las piernas van cada vez mas rapido segun la carga.
+        local estado = S_PLAY_WALK
+        if carga == TOPE then
+            estado = S_PLAY_DASH
+        elseif carga >= TOPE/2 then
+            estado = S_PLAY_RUN
+        end
+        if mo.state ~= estado then mo.state = estado end
+        mo.tics = min(mo.tics, 2)
+
+        mo.angle = player.cmd.angleturn << 16
+        player.drawangle = mo.angle
+        player.pflags = player.pflags | PF_FULLSTASIS
+        mo.reactiontime = 1
+        polvo(player, carga)
+    end
+
+    -- Correr rapido tres segundos enciende el Dash Mode; frenar lo apaga.
+    local function dash(player)
+        local mo = player.mo
+        local base = skins[SKIN].normalspeed
+        local racha = player.junio_racha or 0
+        local enSuelo = P_IsObjectOnGround(mo)
+
+        if FixedDiv(player.speed, mo.scale) >= base - 5*FRACUNIT then
+            racha = min(racha + 1, RACHA + 3)
+            if racha == RACHA then S_StartSound(mo, sfx_s3ka2) end
+        elseif enSuelo and (player.pflags & PF_SPINNING) == 0 then
+            racha = max(racha - 3, 0)
+        end
+        player.junio_racha = racha
+
+        if racha < RACHA then
+            normal(player)
+            if mo.state == S_PLAY_DASH then mo.state = S_PLAY_RUN end
+            return
+        end
+
+        player.normalspeed = min(max(player.normalspeed, base)
+            + FRACUNIT/5, TOPE)
+        -- Con turbo salta un cuarto mas alto, de a poco.
+        player.jumpfactor = min(player.jumpfactor + FRACUNIT/300,
+            5*skins[SKIN].jumpfactor/4)
+        player.charflags = player.charflags | SF_RUNONWATER
+        P_SpawnGhostMobj(mo).fuse = 2
+
+        if enSuelo and (player.pflags & (PF_SPINNING|PF_JUMPED)) == 0 then
+            if mo.state ~= S_PLAY_DASH then mo.state = S_PLAY_DASH end
+            polvo(player, 26*FRACUNIT)
+        end
+    end
+
+    -- Al caer sin haber saltado, salto o giro lo hacen bolita una vez.
+    local function bolita(player)
+        local mo = player.mo
+        local aprieta = (player.cmd.buttons & (BT_JUMP|BT_SPIN)) ~= 0
+
+        if P_IsObjectOnGround(mo) then
+            player.junio_suelto = false
+        elseif not aprieta then
+            player.junio_suelto = true
+        elseif player.junio_suelto
+        and (player.pflags
+            & (PF_JUMPED|PF_SPINNING|PF_THOKKED|PF_FULLSTASIS)) == 0 then
+            player.junio_suelto = false
+            player.pflags = player.pflags | PF_JUMPED|PF_THOKKED
+            mo.state = S_PLAY_JUMP
+            S_StartSound(mo, sfx_tcurl)
+        end
+    end
+
+    -- Bullet Dash: segundo salto mantenido en el aire. Flota girando,
+    -- adelante y atras apuntan arriba y abajo, y al soltar sale disparado.
+    addHook("AbilitySpecial", function(player)
+        if not puede(player) or not usa.bullet
+        or (player.pflags & (PF_THOKKED|PF_SHIELDABILITY)) ~= 0 then
+            return
+        end
+
+        player.pflags = player.pflags | PF_THOKKED
+        player.junio_bala = {fuerza = 0, tics = 0, mira = 0}
+        S_StartSound(player.mo, sfx_spnwnd)
+        return true
+    end)
+
+    local function soltarBala(player, bala)
+        local mo = player.mo
+
+        -- Un toque corto es el impulso de siempre.
+        if bala.tics < 6 then
+            P_InstaThrust(mo, mo.angle, FixedMul(player.actionspd, mo.scale))
+            S_StartSound(mo, sfx_thok)
+            return
+        end
+
+        local fuerza = FixedMul((bala.fuerza + 10)*FRACUNIT, mo.scale)
+        if (mo.eflags & MFE_UNDERWATER) ~= 0 then fuerza = fuerza/2 end
+
+        local mira = FixedAngle(bala.mira)
+        P_InstaThrust(mo, mo.angle, FixedMul(fuerza, cos(mira)))
+        mo.momz = FixedMul(fuerza/2, sin(mira))*P_MobjFlip(mo)
+        S_StartSound(mo, sfx_tdash)
+        P_SpawnGhostMobj(mo)
+    end
+
+    -- Una fila de puntos muestra para donde va a salir.
+    local function apuntar(mo, mira)
+        for i = 1, 7 do
+            local largo = i*14*mo.scale
+            local plano = FixedMul(largo, cos(mira))
+            local punto = P_SpawnMobj(mo.x + FixedMul(plano, cos(mo.angle)),
+                mo.y + FixedMul(plano, sin(mo.angle)),
+                mo.z + mo.height/4 + FixedMul(largo, sin(mira))
+                *P_MobjFlip(mo), MT_THOK)
+
+            punto.color = mo.color
+            punto.scale = mo.scale/2
+            punto.frame = punto.frame|FF_TRANS50
+            punto.tics = 2
+        end
+    end
+
+    local function bullet(player)
+        local mo, bala = player.mo, player.junio_bala
+
+        if P_IsObjectOnGround(mo) or (player.pflags & PF_FULLSTASIS) ~= 0
+        or mo.state == S_PLAY_FALL or mo.state == S_PLAY_SPRING then
+            player.junio_bala, player.aiming = nil, 0
+            return
+        end
+
+        if (player.cmd.buttons & BT_JUMP) == 0 or bala.fuerza >= LLENA then
+            player.junio_bala, player.aiming = nil, 0
+            soltarBala(player, bala)
+            return
+        end
+
+        bala.tics = bala.tics + 1
+        bala.mira = max(-90*FRACUNIT, min(90*FRACUNIT,
+            bala.mira + player.cmd.forwardmove*FRACUNIT/8))
+        mo.angle = mo.angle - player.cmd.sidemove*FRACUNIT*32
+        player.drawangle = mo.angle
+        player.aiming = FixedAngle(bala.mira/2)          -- mueve la camara
+        player.pflags = player.pflags & ~PF_SPINNING
+
+        -- Primero frena en el aire y despues carga.
+        mo.momz = 0
+        local rapidez = FixedHypot(mo.momx, mo.momy)
+        if rapidez > 3*mo.scale then
+            P_InstaThrust(mo, R_PointToAngle2(0, 0, mo.momx, mo.momy),
+                rapidez - (rapidez > 50*mo.scale and 3 or 2)*mo.scale)
+        else
+            mo.momx, mo.momy = 0, 0
+        end
+        if rapidez < 36*mo.scale then bala.fuerza = bala.fuerza + 1 end
+
+        -- Gira cada vez mas rapido.
+        if mo.state ~= S_PLAY_ROLL then mo.state = S_PLAY_ROLL end
+        mo.tics = min(mo.tics, max(1, 4 - bala.fuerza/10))
+        apuntar(mo, FixedAngle(bala.mira))
+    end
+
+    -- Si le pega a un enemigo o a un monitor, puede hacer otro altiro.
+    addHook("MobjDeath", function(golpeado, _, quien)
+        if quien == nil or not quien.valid or quien.player == nil
+        or not puede(quien.player) or not usa.bullet
+        or (golpeado.flags & (MF_ENEMY|MF_MONITOR)) == 0 then
+            return
+        end
+        if quien.player.junio_bala == nil then
+            quien.player.pflags = quien.player.pflags & ~PF_THOKKED
+        end
+    end)
+
+    -- Para decidir que se queda: fonojunio, fonojunio dash, fonojunio tope 80
+    COM_AddCommand("fonojunio", function(player, cual, valor)
+        cual = string.lower(tostring(cual or ""))
+
+        if usa[cual] ~= nil then
+            usa[cual] = not usa[cual]
+        elseif cual == "tope" and tonumber(valor) ~= nil then
+            TOPE = max(36, min(80, tonumber(valor)))*FRACUNIT
+        end
+
+        for _, nombre in ipairs({"peelout", "dash", "bolita", "bullet"}) do
+            CONS_Printf(player, nombre .. ": "
+                .. (usa[nombre] and "SI" or "NO"))
+        end
+        CONS_Printf(player, "tope: " .. tostring(TOPE/FRACUNIT))
+    end)
+
+    addHook("ThinkFrame", function()
+        for player in players.iterate do
+            if puede(player) then
+                if usa.bolita then bolita(player) end
+                if player.junio_bala ~= nil then
+                    bullet(player)
+                elseif player.junio_carga ~= nil then
+                    peelout(player)
+                elseif usa.dash then
+                    dash(player)
+                else
+                    player.junio_racha = 0
+                    normal(player)
+                end
+                player.junio_activo = true
+            elseif player.junio_activo and player.mo ~= nil then
+                normal(player)
+                player.junio_carga, player.junio_racha = nil, 0
+                if player.junio_bala ~= nil then
+                    player.junio_bala, player.aiming = nil, 0
+                end
+                player.junio_activo = false
+            end
+        end
+    end)
+end
+-- === FIN JUNIO SONIC ===

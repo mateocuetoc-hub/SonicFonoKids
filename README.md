@@ -555,11 +555,15 @@ Proyecto estudiantil en desarrollo activo. El objetivo actual es convertir el bo
 
 ### Apariencia de Junio Sonic
 
-FonoKids incluye los sprites de Junio Sonic con las habilidades
-normales de Sonic: Thok y SpinDash.
+FonoKids incluye los sprites de Junio Sonic. En la isla, el circuito y el
+juego libre tiene ademas las mecanicas del mod original, adaptadas para
+ninos: Peelout, Dash Mode, bolita en el aire y Bullet Dash. En las
+actividades educativas conserva las normales de Sonic: Thok y SpinDash.
+El comando `fonojunio` prende o apaga cada una mientras se juega.
 
 Sprites dibujados por TrippleJaz e indexados, retocados e importados
 por MotorRoach. Adaptación basada en Junio Sonic 1.3 (Open Assets):
 https://mb.srb2.org/threads/junio-sonic.28511/
 
-Los scripts de las mecánicas adicionales no se incluyen.
+Programación original: Lach, HellHawkX, Tatsuru y MotdSpork. Dash Mode de
+Wolfy e Iceman404. Sonidos editados por TrippleJaz.

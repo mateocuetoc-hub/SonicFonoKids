@@ -25,6 +25,7 @@ ease = setmetatable({}, {__index = function()
     return function(_, _, fin) return fin end
 end})
 sectors = {iterate = function() end}
+sfxinfo = setmetatable({}, {__index = function() return {} end})
 abs, max, min = math.abs, math.max, math.min
 function COM_AddCommand(nombre, accion) commands[nombre] = accion end
 
