@@ -1,569 +1,248 @@
 # Sonic FonoKids
 
-**Sonic FonoKids** es un mod educativo experimental para **Sonic Robo Blast 2 (SRB2)** que transforma actividades de conciencia fonológica y vocabulario en interacciones simples dentro del juego.
+**Un mod educativo de Sonic Robo Blast 2 (SRB2) para jugar con los sonidos, las sílabas y las palabras.**
 
-El proyecto combina programación y Fonoaudiología para construir una experiencia infantil clara, positiva y fácil de probar. Actualmente permite presentar pictogramas, escoger entre dos alternativas, registrar por separado la selección visual y la producción oral observada, y generar reportes descriptivos de la sesión.
+Sonic FonoKids es un proyecto estudiantil que une programación de videojuegos y Fonoaudiología. Está pensado para niños que juegan acompañados por una persona adulta. El juego parte en una isla, y desde ahí se entra caminando a tres actividades de lenguaje y a un circuito de carreras.
+
+| | |
+|---|---|
+| Versión | `v0.0.13` experimental |
+| Motor | Sonic Robo Blast 2.2.15 |
+| Entorno | Linux con Flatpak |
+| Estado | Prototipo educativo en desarrollo |
 
 > [!IMPORTANT]
-> Sonic FonoKids no diagnostica, no reemplaza una evaluación fonoaudiológica y no entrega conclusiones clínicas. Los resultados describen únicamente lo ocurrido dentro del videojuego y deben ser interpretados por una persona formada en el área.
+> Es un apoyo educativo. No diagnostica, no analiza la voz y no reemplaza a un profesional. Los reportes solo describen lo que pasó dentro del juego.
 
-## Estado actual
+<!-- Captura pendiente: panorámica de la isla (MAPA4) -->
 
-Versión del mod: **v0.0.13 experimental**
+## Contenido
 
-Última actualización del README: **27 de noviembre de 2026**
+- [El juego](#el-juego)
+- [Instalación](#instalación)
+- [Cómo se juega](#cómo-se-juega)
+- [Reportes y privacidad](#reportes-y-privacidad)
+- [Cómo está hecho](#cómo-está-hecho)
+- [Estado y próximos pasos](#estado-y-próximos-pasos)
+- [Créditos](#créditos)
 
-La rama `main` reúne el circuito educativo, las optimizaciones de registros y estados, el **HUD compacto con entrada animada** y la **bienvenida para iniciar con Enter**. El lanzador abre directamente el mapa educativo `MAPA0`.
+## El juego
 
-Durante el desarrollo se comprobaron manualmente el HUD compacto, las animaciones y el inicio desde la bienvenida en SRB2. Las comprobaciones automatizadas documentadas en [Docs/optimizacion.md](Docs/optimizacion.md) corresponden a la etapa de optimización anterior; esa documentación no sustituye la validación de la interfaz actual. No se afirma que esas pruebas se hayan vuelto a ejecutar para esta actualización del README.
+| Lugar | Mapa | Qué se hace |
+|---|---|---|
+| Isla FonoKids | `MAPA4` | Pasear y elegir a qué jugar |
+| Aventura Clásica | `MAPA0` | Reconocer con qué empieza una palabra y a qué categoría pertenece |
+| Detectives de sonidos | `MAPA1` | Buscar los dibujos que empiezan con un sonido |
+| Circuito Parque FonoKids | `MAPA2` | Correr y divertirse; también es un premio |
+| El río de las sílabas | `MAPA3` | Separar palabras en sílabas saltando |
 
-La bienvenida todavía requiere ajustar su restablecimiento al cerrar una partida o recargar un mapa en la misma ejecución. Ver [Pendientes conocidos](#pendientes-conocidos).
+En todas las actividades vale la misma idea: **equivocarse no se castiga** y los premios no dependen de un puntaje perfecto.
 
-| Área | Estado | Avance disponible |
-|---|---:|---|
-| Carga del mod | ✅ Probado | PK3 cargable en SRB2 mediante Flatpak |
-| Actividades fonológicas | ✅ Funcional | Sílabas iniciales `MA`, `PA` y `BA` |
-| Elección entre pares | ✅ Funcional | Dos pictogramas simultáneos con alternancia de lado correcto |
-| Vocabulario | ✅ Funcional | Categorías animales, comidas y transportes |
-| HUD y feedback | ✅ Funcional | Consignas persistentes y animadas; etapa y avisos compactos abajo a la derecha; reloj de juego libre arriba a la derecha |
-| Pictogramas | ✅ Integrados | 18 palabras con sprites propios que aparecen automáticamente al entrar a cada etapa |
-| Reportes | ✅ Funcional | Reporte en consola, detalle por par y salida tipo JSON |
-| Evaluación descriptiva oral | ✅ Flujo guiado | Pausa tras cada elección y registro manual con teclado o comandos `1–5` |
-| Herramienta externa | ✅ Funcional | Generador de reporte `.txt` en Python |
-| Mapa propio | 🧪 Bosquejo jugable | Empaquetado como `MAPA0`, con seis zonas y cinco pasillos, sin enemigos ni precipicios |
-| Aventura guiada | ✅ Funcional | Encadena las seis actividades, conserva sus resultados y reinicia el circuito después del premio |
-| Progresión por checkpoints | ✅ Implementada | Cinco Star Posts visibles marcan los pasillos, guardan el respawn y desbloquean la zona siguiente |
-| Juego libre | ✅ Funcional | Premio de cinco minutos que continúa entre los actos de Greenflower Zone con temporizador HUD |
-| Demostración académica | ✅ Preparada | Recorrido completo: actividades, observación oral, juego libre y resumen final |
-| Bienvenida e inicio | ✅ Funcional con pendientes | El lanzador abre `MAPA0` y Enter inicia la aventura con `Demo_001` y edad `no_registrada`; restablecimiento de la bienvenida pendiente |
+### Isla FonoKids
 
-## Qué demuestra la versión v0.0.13
+Tiene una plaza con fuente, una feria, el Bosque de los Sonidos, animales y un mirador con tobogán. No hay reloj, puntaje ni vidas. Para entrar a una actividad hay que quedarse un segundo sobre su portal; pasar corriendo no cuenta. Al volver, el niño aparece frente al portal que usó.
 
-El inicio recomendado consiste en ejecutar `./build.sh && ./run-opengl.sh` y pulsar **Enter** en la bienvenida. Comienza una aventura de seis etapas: sílabas iniciales `MA`, `PA` y `BA`, animales, comidas y transportes. Los objetos educativos aparecen automáticamente al iniciar cada etapa, anclados en una posición fija y centrada de su sala. En cada ejercicio se presentan dos pictogramas, se registra cuál fue tocado y el juego se detiene para que una persona adulta clasifique la producción oral con las teclas `1` a `5`.
+### Aventura Clásica: la vuelta al cerro
 
-El HUD muestra la consigna arriba a la derecha y conserva el texto mientras se espera una elección. Al cambiar el mensaje, una animación breve de desplazamiento y transparencia da entrada al texto, que después queda fijo. La etapa y los avisos de avance aparecen abajo a la derecha; durante el juego libre se muestra un reloj compacto arriba a la derecha. El HUD original de SRB2 sigue visible. Los contadores de aciertos, errores e intentos se conservan en los registros y reportes, sin mostrarse permanentemente en el HUD educativo.
+Seis claros rodean una laguna y la meta espera en el cerro del centro. Las etapas son `MA`, `PA`, `BA`, animales, comidas y transportes.
 
-Al completar una actividad —sin exigir respuestas perfectas— se habilita el Star Post que conduce a la siguiente sección. Los intentos de cruzarlo antes de tiempo devuelven a Sonic a una posición segura. Al tocarlo, funciona además como punto de reaparición al estilo de los actos de Sonic. Un muro sólido adicional bloquea físicamente la línea de meta y desaparece únicamente después de completar transportes. Alcanzar la meta inicia un periodo configurable de juego libre en Greenflower Zone. Si Sonic termina Act 1 antes de que venza el reloj, avanza normalmente a Act 2 y conserva el tiempo restante. Al agotarse el temporizador, vuelve a `MAPA0`, muestra el resumen anterior y comienza automáticamente un nuevo circuito desde la actividad `MA`.
+En cada etapa aparecen dos dibujos y el niño toca uno. Después dice la palabra objetivo, el adulto registra cómo la dijo y aparece el siguiente par. Al completar la etapa se abre el paso a la próxima, sin importar cuántas respuestas fueron correctas. En la meta se elige un premio: juego libre, circuito de carreras o volver a la isla.
 
-Esto permite conservar dos datos diferentes:
+<!-- Captura pendiente: un claro con dos dibujos y el cerro al fondo (MAPA0) -->
 
-- **selección visual:** qué pictograma escogió el participante y si correspondía al objetivo;
-- **producción oral observada:** cómo produjo la palabra objetivo según el registro manual de la evaluadora.
+### Detectives de sonidos
 
-El mod no escucha ni analiza la voz automáticamente. Las categorías son descriptivas, dependen de la observación humana y no constituyen un diagnóstico.
+El Bosque de los Sonidos tiene una puerta para cada comienzo de palabra (`MA`, `PA`, `BA` y `ME`) y una quinta para el recorrido completo.
 
-## Objetivos educativos
+Hay cuatro dibujos repartidos por el jardín y se buscan los que empiezan con el sonido pedido. Aquí cuenta **el comienzo de la palabra**: por ejemplo, `BARCO` vale para `BA`. Al encontrarlos todos y registrar cómo se dijeron, se abre la puerta de la celebración y el menú final.
 
-El proyecto está pensado para practicar de forma lúdica:
+<!-- Captura pendiente: el jardín con los dibujos (MAPA1) -->
 
-- conciencia fonológica;
-- identificación de sílabas iniciales;
-- discriminación entre palabra objetivo y distractor;
-- reconocimiento de vocabulario por categorías;
-- seguimiento de instrucciones simples;
-- atención a estímulos visuales;
-- elección entre dos alternativas.
+### Circuito Parque FonoKids
 
-Durante cada actividad se registran intentos, respuestas correctas, errores, ayudas, porcentaje de logro y detalle de las selecciones.
+Una carrera individual de tres vueltas con cuenta regresiva, cronómetro, mejor vuelta, anillos e impulsores. La pista pasa por parque, selva, playa y jardín, y la ruta alternativa cruza la nieve. No tiene ejercicios ni registro oral: es para jugar.
 
-## Funcionalidades implementadas
+<!-- Captura pendiente: la pista con el cronómetro (MAPA2) -->
 
-### Actividades de sílaba inicial
+### El río de las sílabas
 
-- `fonoma2`: escoger la palabra que comienza con `MA`.
-- `fonopa2`: escoger la palabra que comienza con `PA`.
-- `fonoba2`: escoger la palabra que comienza con `BA`.
-- `fonoma`, `fonopa` y `fonoba`: versiones secuenciales de las actividades.
+Aparece un dibujo. El niño dice la palabra, salta sobre el tambor una vez por sílaba y toca la campana para confirmar. `PELOTA`, por ejemplo, son tres saltos: PE - LO - TA.
 
-En el modo de pares aparecen dos opciones al mismo tiempo. La respuesta correcta cambia de lado entre ejercicios para evitar que el jugador aprenda a elegir siempre la misma posición.
+Si acierta, sale una piedra del puente; si no, escucha las sílabas y prueba de nuevo con la misma palabra. Con seis palabras se completa el puente y se cruza a celebrar. Las palabras salen de un banco de 24, van de una a cuatro sílabas y se ponen más largas de a poco. El juego cuenta los saltos, no evalúa la pronunciación.
 
-### Actividades de vocabulario
+<!-- Captura pendiente: tambor, campana y puente (MAPA3) -->
 
-- `fonovocab2`: escoger animales.
-- `fonocomida2`: escoger comidas.
-- `fonotransporte2`: escoger medios de transporte.
-- `fonovocab`, `fonocomida` y `fonotransporte`: versiones secuenciales.
+## Instalación
 
-### Pictogramas integrados
+Guía para Linux Mint u otra distribución con APT.
 
-El banco visual actual incluye:
-
-```text
-mano, mapa, pato, bala, gato, mesa, auto, perro, sopa,
-pan, queso, manzana, bus, tren, barco, banco, pala y papa
-```
-
-Los objetos aparecen frente al jugador, son tocables y entregan feedback inmediato. El comando `fonospritecheck` permite comprobar los sprites activos durante el desarrollo.
-
-### Sala y mapa educativo
-
-`Maps/MAP01.wad` contiene el archivo fuente del primer bosquejo original y jugable. Al compilar, su marcador interno se cambia automáticamente a `MAPA0` para que no sustituya el `MAP01` original de SRB2, Greenflower Zone Act 1.
-
-El mapa educativo incluye:
-
-- una zona inicial para `MA`;
-- dos zonas fonológicas para `PA` y `BA`;
-- tres zonas de vocabulario para animales, comidas y transportes;
-- cinco pasillos con Star Posts visibles que funcionan como checkpoints y puntos de reaparición;
-- una meta cerrada por un muro sólido hasta completar las seis etapas;
-- inicio de jugador y nodos BSP válidos;
-- piso plano, espacios amplios, sin enemigos y sin precipicios.
-
-El diseño está pensado como base editable. La geometría ya fue probada dentro de SRB2 y la lógica asigna automáticamente cada actividad a su zona. La decoración y la señalética física siguen pendientes.
-
-## Tecnologías
-
-- **Sonic Robo Blast 2 2.2.x** como motor del juego;
-- **Lua** para la lógica, comandos, actividades, HUD y registro de datos;
-- **SOC** para definiciones compatibles con SRB2;
-- **PNG / sprites `FONI*`** para los pictogramas;
-- **WAD** para el mapa educativo `MAPA0` y el nivel original `MAP01` como premio;
-- **PK3** como formato distribuible del mod;
-- **Python 3** para generar reportes externos;
-- **Bash** para automatizar la compilación;
-- **Git y GitHub** para control de versiones;
-- **Linux Mint**, **Flatpak**, **Wine** y **Zone Builder** en el entorno de desarrollo del mapa.
-
-## Estructura del repositorio
-
-| Ruta | Contenido |
-|---|---|
-| `Lua/main.lua` | Actividades, sesiones, HUD, bienvenida, aventura y controles de registro |
-| `Maps/MAP01.wad` | Mapa fuente; se empaqueta como `MAPA0` |
-| `SOC/map01.soc` | Definiciones del mapa |
-| `Sprites/` | Pictogramas PNG de las palabras |
-| `Music/` | Música del mapa |
-| `Reports/` | Sesión de ejemplo y plantilla de reporte |
-| `Tools/` | Generación de reportes y conversión del marcador del mapa |
-| `Tests/` | Pruebas de lógica y empaquetado |
-| `Docs/` | Documentación del mapa y de la optimización |
-| `build.sh` | Generación e instalación local del PK3 |
-| `run-opengl.sh` | Inicio con OpenGL y entrada directa a `MAPA0` |
-| `README.md` | Instalación, uso y estado del proyecto |
-
-Los respaldos locales deben guardarse fuera de `Lua/`. El script de compilación exige que esa carpeta contenga únicamente `Lua/main.lua`, evitando que SRB2 cargue comandos duplicados.
-
-## Instalación en Linux Mint
-
-### 1. Instalar dependencias
+**1. Instala las herramientas y SRB2**
 
 ```bash
 sudo apt update
-sudo apt install git zip unzip flatpak python3
-```
-
-### 2. Instalar SRB2 con Flatpak
-
-```bash
+sudo apt install git python3 zip unzip flatpak lua5.4
 flatpak install flathub org.srb2.SRB2
 ```
 
-### 3. Clonar el repositorio
+`lua5.4` solo se usa en las pruebas automáticas; el juego funciona sin él. El proyecto se desarrolla con SRB2 2.2.15.
+
+**2. Descarga el proyecto**
 
 ```bash
-mkdir -p ~/SRB2Mods
-cd ~/SRB2Mods
 git clone https://github.com/mateocuetoc-hub/SonicFonoKids.git
 cd SonicFonoKids
 ```
 
-Si el repositorio ya estaba clonado, revisa primero tus cambios locales con `git status -sb`. Para actualizar `main` desde la carpeta del proyecto:
+**3. Prueba, compila y juega**
 
 ```bash
-git fetch origin &&
-git switch main &&
-git pull --ff-only origin main
+bash probar.sh
 ```
 
-Conserva los cambios locales antes de cambiar de rama. Las rutas `~/SRB2Mods/SonicFonoKids` de esta guía son un ejemplo de instalación; si clonaste en otra carpeta, usa esa ubicación.
+Ese comando genera los mapas, corre las pruebas, arma el PK3 y abre el juego en la isla. Para abrir otro mapa, agrega su nombre: `bash probar.sh MAPA2`.
 
-## Compilar el PK3
+Si solo quieres compilar y jugar, sin pruebas:
 
 ```bash
-cd ~/SRB2Mods/SonicFonoKids
-chmod +x build.sh
-./build.sh
+bash build.sh
+bash run-opengl.sh
 ```
 
-El script:
+El PK3 queda junto a la carpeta del proyecto y también se copia a los addons de SRB2. No lo cargues otra vez desde el menú Addons, porque el lanzador ya lo hace.
 
-1. comprueba que `Lua/` sólo contenga `main.lua`;
-2. genera una copia temporal del mapa cuyo marcador cambia de `MAP01` a `MAPA0`;
-3. empaqueta `Lua/`, `SOC/`, `Sprites/`, `Music/` y `Maps/MAPA0.wad`; también incluye `Sounds/` cuando esa carpeta está presente;
-4. genera `~/SRB2Mods/SonicFonoKids.pk3`;
-5. copia el PK3 a la carpeta de addons de SRB2 Flatpak.
+## Cómo se juega
 
-Para confirmar que el mapa quedó dentro del paquete:
+### Controles del niño
 
-```bash
-unzip -l "$HOME/.var/app/org.srb2.SRB2/.srb2/addons/SonicFonoKids.pk3" | grep -i MAPA0
-```
+Se usan las teclas de movimiento, salto y giro configuradas en SRB2.
 
-## Abrir el juego e iniciar desde la bienvenida
-
-Desde la carpeta del proyecto:
-
-```bash
-./build.sh && ./run-opengl.sh
-```
-
-Si el PK3 ya está compilado, basta con ejecutar:
-
-```bash
-./run-opengl.sh
-```
-
-El lanzador carga el addon con OpenGL y utiliza `-warp MAPA0` para entrar directamente al mapa educativo. En el primer arranque aparece la bienvenida **«ENTER: COMENZAR AVENTURA»**. Mientras está visible, las entradas de movimiento y acción de Sonic están bloqueadas.
-
-Pulsa **Enter** para comenzar. Este inicio utiliza el código ficticio `Demo_001`, deja la edad como `no_registrada` y conserva la duración configurada del juego libre, que por defecto es de cinco minutos. No se asigna una edad real automáticamente.
-
-El lanzador solicita el renderizador OpenGL, necesario para usar modelos poligonales cuando el paquete de modelos está instalado. Si OpenGL no inicia, ejecuta `flatpak update` y comprueba los controladores disponibles con `flatpak --gl-drivers`.
-
-El addon ya se carga mediante `-file`; cargar de nuevo el mismo PK3 desde **Addons** puede duplicar su carga.
-
-La consola queda disponible para configurar una sesión manual, ajustar el premio y usar herramientas de desarrollo; no es necesaria para el inicio rápido desde el lanzador.
-
-## Demo rápida recomendada
-
-La duración depende del ritmo del participante y del registro oral. El premio predeterminado es de cinco minutos de juego libre. Una persona controla a Sonic y toca los pictogramas; una persona adulta observa la producción oral y la registra con el teclado.
-
-### 1. Iniciar la aventura desde la bienvenida
-
-1. Compila y abre el juego con `./build.sh && ./run-opengl.sh`.
-2. Espera a que cargue `MAPA0` y aparezca la bienvenida.
-3. Pulsa **Enter**. Se inicia `MA` y aparecen los dos primeros pictogramas.
-
-El inicio rápido usa `Demo_001` y `no_registrada` como datos de demostración. Las actividades, pictogramas, checkpoints y el regreso educativo se gestionan automáticamente.
-
-#### Inicio manual opcional y datos de sesión
-
-Para usar otro código anónimo, registrar una edad o preparar una prueba, siguen disponibles los comandos de consola. Por ejemplo:
-
-```text
-devmode 1
-map MAPA0
-fonotiempo 5
-fonoaventura Demo_001 5a0m
-```
-
-En este ejemplo, `Demo_001` es ficticio y `5a0m` representa cinco años y cero meses. Esa edad solo se guarda si se indica expresamente; pulsar Enter en la bienvenida mantiene `no_registrada`. No se deben utilizar nombres reales.
-
-### 2. Completar las seis etapas
-
-Las actividades se activan automáticamente al entrar a cada zona: `MA`, `PA`, `BA`, animales, comidas y transportes. Los pictogramas ya aparecen en una posición fija y centrada dentro de la sala. Después de tocar una opción, el juego retira ambos pictogramas y espera el registro de la producción oral.
-
-Con la consola cerrada, la evaluadora presiona una tecla del `1` al `5`. También puede utilizar `fonoproduccion <1-5>` desde la consola. El siguiente par sólo aparece después de completar este paso.
-
-Al finalizar todos los pares de una etapa, el HUD indica que el checkpoint está disponible. Sonic debe avanzar y tocar el Star Post del pasillo para guardar su punto de reaparición y desbloquear la zona siguiente. Si intenta cruzarlo antes de completar la actividad, vuelve a la última posición segura.
-
-### 3. Jugar el premio
-
-Al registrar la última producción de transportes se desbloquea la meta educativa. Cuando Sonic llega a ella, el juego carga Greenflower Zone Act 1 y comienza el temporizador de cinco minutos. Terminar el acto no interrumpe el premio: Sonic avanza a Act 2 y el reloj continúa desde el tiempo restante.
-
-El premio se obtiene por **completar el recorrido**, no por acertar todas las respuestas. Solo al agotarse el tiempo se regresa automáticamente a `MAPA0`; allí se reconstruyen los checkpoints, el muro de la meta y las actividades para comenzar otra vez desde la etapa 1. El tiempo puede ajustarse antes de iniciar:
-
-```text
-fonotiempo 3
-```
-
-La persona adulta puede terminar antes con:
-
-```text
-fonofinjuego
-```
-
-Al agotarse el tiempo, Sonic vuelve a `MAPA0`, se muestra el resumen del recorrido anterior y comienza automáticamente una nueva ronda educativa. El reinicio se confirma tanto al aparecer Sonic como durante el primer frame válido del mapa, evitando que el orden de eventos de SRB2 deje el circuito inactivo. El comando `fonofinjuego` permite volver antes y cerrar la sesión sin iniciar otra ronda.
-
-> [!TIP]
-> Para comprobar sólo el cambio de mapa y el HUD sin realizar todas las actividades, usa `fonojuegotest 30`. Este comando de desarrollo inicia 30 segundos de juego libre.
-
-### Recuperación rápida durante una demostración
-
-Para repetir el recorrido en `MAPA0`, basta con volver a iniciarlo:
-
-```text
-fonoaventura Demo_001 5a0m
-```
-
-El inicio limpia los objetos y estados anteriores. Durante el premio, usa `fonofinjuego` para regresar antes; luego puedes iniciar otra aventura. `fonoreset` y `fonosalalimpia` siguen disponibles para depuración.
-
-### Prueba de control de actividades
-
-Para comprobar rápidamente todos los modos de pares, estas son las respuestas objetivo en orden:
-
-| Actividad | Comando | Palabras objetivo |
-|---|---|---|
-| Sílaba `MA` | `fonoma2` | `MANO` → `MAPA` |
-| Sílaba `PA` | `fonopa2` | `PATO` → `PALA` → `PAPA` |
-| Sílaba `BA` | `fonoba2` | `BALA` → `BARCO` → `BANCO` |
-| Animales | `fonovocab2` | `GATO` → `PERRO` → `PATO` |
-| Comidas | `fonocomida2` | `PAN` → `QUESO` → `MANZANA` |
-| Transportes | `fonotransporte2` | `AUTO` → `BUS` → `TREN` |
-
-## Comandos principales
-
-### Demostración y ayuda
-
-| Comando | Función |
+| Acción | Cómo |
 |---|---|
-| `fonodemo` | Presenta el proyecto y las actividades disponibles |
-| `fonocomandos` | Muestra el resumen de comandos actuales |
-| `fonosala` | Explica el flujo de las salas educativas |
-| `fonosalademo` | Recorre la demostración guiada de salas |
-| `fonosalalimpia` | Elimina objetos educativos activos y reinicia la sala de prueba |
-| `fonoaventura <código> <edad>` | Inicio manual del recorrido con código anónimo y edad; Enter permite el inicio rápido desde la bienvenida |
-| `fonoaventuraayuda` | Explica el flujo de aventura y juego libre |
-| `fonoetapa` | Muestra la etapa, actividad y checkpoints superados |
-| `fonotiempo <minutos>` | Configura el premio entre 1 y 10 minutos |
-| `fonofinjuego` | Permite que la persona adulta termine el juego libre antes |
-| `fonoresumen` | Muestra el resumen conjunto de la aventura |
-| `fonojuegotest <segundos>` | Prueba técnica rápida del cambio de mapa y temporizador |
+| Elegir un dibujo | Tocarlo |
+| Entrar a una actividad | Quedarse un segundo sobre el portal |
+| Impulso en el aire | Saltar de nuevo durante el salto |
+| Peelout | Quieto, mantener giro y soltar |
+| Dash Mode | Correr rápido tres segundos seguidos |
 
-### Actividades recomendadas
+Peelout y Dash Mode funcionan en la isla, el circuito y el juego libre. En la Aventura y Detectives el personaje se mueve como el Sonic normal, y en el Río solo corre y salta para que cada salto cuente bien.
 
-| Comando | Modo | Objetivo |
-|---|---|---|
-| `fonoma2` | Pares | Sílaba inicial `MA` |
-| `fonopa2` | Pares | Sílaba inicial `PA` |
-| `fonoba2` | Pares | Sílaba inicial `BA` |
-| `fonovocab2` | Pares | Categoría animales |
-| `fonocomida2` | Pares | Categoría comidas |
-| `fonotransporte2` | Pares | Categoría transportes |
-| `fonoma` | Secuencial | Sílaba inicial `MA` |
-| `fonopa` | Secuencial | Sílaba inicial `PA` |
-| `fonoba` | Secuencial | Sílaba inicial `BA` |
-| `fonovocab` | Secuencial | Categoría animales |
-| `fonocomida` | Secuencial | Categoría comidas |
-| `fonotransporte` | Secuencial | Categoría transportes |
+### El papel del adulto
 
-### Progreso, reportes y desarrollo
+El adulto explica la consigna, acompaña y anota cómo se dijo cada palabra. Cuando el juego lo pide, aprieta una tecla con la consola cerrada:
 
-| Comando | Función |
+| Tecla | Qué observó |
+|---:|---|
+| `1` | Correcta |
+| `2` | Omisión: no la dijo o le faltó una parte |
+| `3` | Sustitución: cambió un sonido por otro |
+| `4` | Distorsión: se entiende, pero un sonido suena impreciso |
+| `5` | Con ayuda: la dijo después de un modelo o apoyo |
+
+Estos números **no son una nota**. Lo que el niño tocó y cómo lo dijo se guardan por separado.
+
+### Comandos útiles
+
+Se escriben en la consola de SRB2.
+
+| Comando | Para qué sirve |
 |---|---|
-| `fonoprogreso` | Muestra el progreso de la actividad |
-| `fonoparesdetalle` | Muestra cada par, selección y resultado |
-| `fonoreporte` | Genera un reporte descriptivo no clínico en la consola |
-| `fonojson` | Muestra los datos de sesión en formato tipo JSON |
-| `fonocopia` | Explica cómo copiar la salida de `fonojson` |
-| `fonoreset` | Reinicia los datos de la sesión |
-| `fonoevaluacion` | Muestra el flujo de evaluación descriptiva oral |
-| `fonosesion <código> <edad>` | Reinicia y prepara una sesión con identificador anónimo y edad |
-| `fonoproduccion` | Registra manualmente una producción oral con códigos del 1 al 5 |
-| `fono1` a `fono5` | Alternativa por consola para registrar rápidamente cada categoría oral |
-| `fonoproducciondeshacer` | Deshace el último registro oral en los modos compatibles |
-| `fonoproducciones` | Muestra el resumen de producciones observadas |
-| `fonosprites` | Lista las palabras con sprite |
-| `fonospritecheck` | Comprueba estados y objetos visuales activos |
+| `fonoisla` | Volver a la isla desde cualquier actividad |
+| `fonomenu` | Abrir el menú del adulto con todas las actividades |
+| `fonosesion Demo_002 5a0m` | Usar otro código y edad; escríbelo en la isla antes de entrar a Detectives |
+| `fonoaventura Demo_002 5a0m` | Partir la Aventura con otro código y edad; se usa después de `fonomenu` |
+| `fonotiempo 3` | Cambiar los minutos de juego libre, de 1 a 10 |
+| `fonofinjuego` | Terminar antes el juego libre |
 
-## HUD y feedback infantil
+El juego libre dura cinco minutos. Una sola misión de Detectives entrega un quinto de ese tiempo; el recorrido completo lo entrega entero. La lista completa está en [Docs/comandos.md](Docs/comandos.md).
 
-El HUD educativo es compacto. Durante una elección fonológica muestra, por ejemplo:
+## Reportes y privacidad
 
-```text
-EMPIEZA CON: MA
-TOCA UNA IMAGEN
-```
+La Aventura y Detectives registran intentos, aciertos, errores, ayudas y producción oral. El Río y el Circuito todavía no generan reportes.
 
-En una actividad de categorías, la consigna pasa a `BUSCA: ANIMALES`, `BUSCA: COMIDAS` o `BUSCA: TRANSPORTES`. La consigna permanece mientras el participante elige.
+| Comando | Qué muestra |
+|---|---|
+| `fonoresumen` | Resumen de la Aventura |
+| `fonoreporte` | Reporte de la actividad actual |
+| `fonoproducciones` | Registro oral de la actividad actual |
+| `fonojson` | Datos de la actividad actual en JSON |
+| `fonoultimojson` | Última misión de Detectives completada |
+| `fonorecorridojson` | Todas las rondas del recorrido de Detectives |
 
-Después de tocar un pictograma, aparece la palabra objetivo para el registro oral:
+En el menú final de Detectives, la tecla `J` también imprime los datos. Los resultados aparecen en la consola y no se guardan solos: hay que copiarlos antes de cerrar el juego.
 
-```text
-AHORA DI: MANO
-ADULTO: 1 OK | 2 OMISION | 3 SUST.
-4 DISTORSION | 5 CON AYUDA
-```
-
-Las indicaciones `1–5` aparecen cuando hay una producción oral pendiente. Se mantienen separadas de la selección visual y no son una calificación que deba introducir el niño.
-
-Cuando cambia el mensaje, el texto entra desde la derecha con transparencia durante **12 tics** (aproximadamente 0,34 segundos) y luego queda quieto. La animación conserva el tamaño y la posición final del HUD compacto.
-
-El progreso se muestra abajo a la derecha:
-
-```text
-ETAPA 1/6 | SILABA MA
-```
-
-Cuando corresponde, se añade el aviso de avanzar al checkpoint, seguir a la siguiente sala o llegar a la meta. Durante el premio se muestra arriba a la derecha:
-
-```text
-JUEGO LIBRE 05:00
-```
-
-Al quedar 30 segundos o menos aparece un aviso. Los contadores de aciertos, errores e intentos siguen guardándose para los reportes.
-
-El flujo espera el registro de la persona adulta antes de preparar el siguiente par. El mod no escucha ni analiza la voz automáticamente.
-
-## Reportes descriptivos
-
-`fonoreporte` resume:
-
-- identificador anónimo de sesión;
-- actividad y objetivo;
-- intentos, respuestas correctas y errores;
-- ayudas utilizadas;
-- porcentaje de logro;
-- resultado descriptivo;
-- errores observados;
-- detalle de cada par cuando corresponde.
-
-`fonojson` entrega datos estructurados que pueden copiarse a un archivo dentro de `Reports/`. Para generar un reporte de texto:
+Con el JSON de una actividad se puede crear un reporte de texto:
 
 ```bash
 python3 Tools/generar_reporte.py Reports/sesion_demo.json
 ```
 
-Con una ruta de salida personalizada:
+El generador todavía no desarrolla cada ronda del recorrido completo de Detectives.
+
+**Cuidado con los datos:**
+
+- usa códigos como `Demo_002`, nunca el nombre real de un niño;
+- no anotes información sensible;
+- no subas sesiones reales a este repositorio;
+- el porcentaje de logro solo cuenta los dibujos tocados: no mide la pronunciación ni es un diagnóstico.
+
+## Cómo está hecho
+
+La lógica está en Lua, los niveles son mapas WAD con su configuración SOC, y todo se empaqueta en un PK3. Los mapas **se generan con Python**, sin editor gráfico: así cada cambio queda en el código, se puede revisar y se puede repetir.
+
+| Ruta | Contenido |
+|---|---|
+| `Lua/main.lua` | Actividades, isla, carrera, HUD, reportes y personaje |
+| `Maps/`, `SOC/` | Los cinco mapas y su configuración |
+| `Tools/` | Generadores de mapas, recursos y reportes |
+| `Tests/` | Pruebas automáticas |
+| `Sprites/`, `Dibujos/` | Pictogramas y dibujos |
+| `Skins/`, `Flats/`, `Textures/`, `Sounds/`, `Music/` | Personaje, pisos, muros y sonido |
+| `Reports/`, `Docs/` | Sesión de ejemplo y documentación |
+| `build.sh`, `probar.sh`, `run-opengl.sh` | Compilar, probar y jugar |
+
+| Mapa | Archivo | Generador |
+|---|---|---|
+| `MAPA0` | `Maps/MAP01.wad` | `Tools/generar_mapa_aventura.py` |
+| `MAPA1` | `Maps/MAPA1.wad` | `Tools/generar_mapa_detectives.py` |
+| `MAPA2` | `Maps/MAPA2.wad` | `Tools/generar_mapa_carreras.py` |
+| `MAPA3` | `Maps/MAPA3.wad` | `Tools/generar_mapa_silabas.py` |
+| `MAPA4` | `Maps/MAPA4.wad` | `Tools/generar_mapa_isla.py` |
+
+Al compilar, `MAP01` pasa a llamarse `MAPA0`. Así el primer nivel original de SRB2 queda libre para usarlo como premio. `build.sh` también revisa que cada mapa coincida con su generador, y solo reemplaza el paquete anterior si todo salió bien.
+
+### Pruebas
 
 ```bash
-python3 Tools/generar_reporte.py \
-  Reports/sesion_demo.json \
-  -o Reports/reporte_prueba.txt
+python3 -m unittest discover -s Tests
 ```
 
-La plantilla `Reports/prompt_reporte_ia.md` ayuda a redactar un informe externo conservando el enfoque descriptivo y no diagnóstico.
+Son 66 pruebas de mapas, recorridos, lógica, pictogramas, recursos y empaquetado. Sin Lua 5.3 o 5.4 se saltan cinco. Parte de la lógica se prueba en un motor simulado, así que **no reemplazan jugar**: el movimiento, la cámara, el sonido y los menús se revisan en SRB2.
 
-### Registro descriptivo de producción oral
+## Estado y próximos pasos
 
-Los números que aparecen después de escoger un pictograma no son una nota ni una segunda respuesta del participante. Son categorías para que una persona adulta registre manualmente cómo escuchó la palabra objetivo.
+La isla y las cuatro actividades se pueden jugar de principio a fin, con 30 pictogramas.
 
-| Tecla | Categoría | Uso descriptivo | Ejemplo sencillo |
-|---:|---|---|---|
-| `1` | Correcta | La palabra objetivo se produce de manera adecuada para el registro de la actividad | Objetivo `MANO` → dice “mano” |
-| `2` | Omisión | No produce la palabra o se omite una parte relevante | Objetivo `MANO` → no responde o deja una parte sin producir |
-| `3` | Sustitución | Cambia un sonido o reemplaza la producción esperada | Objetivo `MANO` → dice “pano” |
-| `4` | Distorsión | La palabra es reconocible, pero algún sonido se percibe impreciso o alterado | Intenta decir `MANO`, con una realización imprecisa |
-| `5` | Con ayuda | Produce la palabra después de recibir un modelo, repetición o apoyo | La persona adulta modela “mano” y el participante la repite |
+Lo que viene:
 
-El flujo guiado funciona así:
+- Aventura: puertas que bajan al terminar cada etapa, un puente que sale del agua y animales que celebran los aciertos;
+- Isla: un loro que acompaña, casitas para los portales, juguetes y misiones;
+- una introducción propia del juego;
+- reporte para el Río y un formato único para todas las actividades;
+- La Fábrica de Palabras, una actividad para unir sílabas;
+- menús y registro oral con mando;
+- pruebas de uso con acompañamiento fonoaudiológico.
 
-```text
-El participante toca una opción
-              ↓
-El juego registra la selección visual
-              ↓
-El HUD muestra la palabra objetivo pendiente
-              ↓
-La persona adulta escucha la producción oral
-              ↓
-Presiona 1, 2, 3, 4 o 5
-              ↓
-Aparece el siguiente par o el reporte final
-```
+La documentación de mapas en `Docs/` describe versiones anteriores y se irá actualizando.
 
-La selección visual y la producción oral se guardan por separado. Por ejemplo, si el participante toca `PATO` cuando la respuesta esperada era `MANO`, el detalle de pares registra la selección incorrecta y el HUD solicita observar la producción de `MANO`.
+## Créditos
 
-La evaluadora prepara la sesión con un código anónimo y la edad, inicia una actividad y registra lo que escucha después de cada elección:
+Proyecto de **Mateo Cueto** y **Javiera Parraguez**. El [informe inicial](main.pdf), de octubre de 2026, describe una versión anterior y se conserva como antecedente.
 
-```text
-fonosesion Nino_002 5a4m
-fonoma2
+- **Motor y recursos originales:** [Sonic Robo Blast 2](https://www.srb2.org/), de Sonic Team Junior.
+- **Personaje:** basado en [Junio Sonic 1.3](https://mb.srb2.org/threads/junio-sonic.28511/) (Open Assets).
+  - Sprites de TrippleJaz, indexados, retocados e importados por MotorRoach.
+  - Programación original de Lach, HellHawkX, Tatsuru y MotdSpork. El Peelout es de Lach.
+  - Dash Mode de Wolfy e Iceman404, adaptado por MotdSpork.
+  - Sonidos editados por TrippleJaz.
 
-fonoproduccion 1       // correcta
-fonoproduccion 2       // omisión
-fonoproduccion 3 bato  // sustitución; nota opcional
-fonoproduccion 4       // distorsión
-fonoproduccion 5       // producción con ayuda
-```
-
-Durante una evaluación pendiente también se puede presionar directamente `1`, `2`, `3`, `4` o `5` con la consola cerrada. Si el teclado no registra la pulsación, se puede abrir la consola y ejecutar `fono1`, `fono2`, `fono3`, `fono4` o `fono5`.
-
-`fonoproducciones` muestra el resumen. Los resultados también aparecen en `fonoreporte`, `fonojson` y el reporte `.txt` generado por Python. Este registro depende de la observación humana y no constituye diagnóstico.
-
-## Flujo de datos
-
-1. El lanzador abre `MAPA0` y muestra la bienvenida.
-2. Enter inicia la aventura con los datos de demostración, o un comando permite preparar una sesión manual.
-3. El participante toca una de las dos opciones y se registra la selección visual.
-4. Una persona adulta escucha la palabra objetivo y registra la producción oral con `1–5`.
-5. Se presenta el siguiente par; al completar una actividad se conservan sus resultados y se habilita el avance.
-6. Al completar las seis etapas y alcanzar la meta comienza el juego libre temporizado.
-7. Al agotarse el premio se muestra el resumen en consola y se reinicia automáticamente el circuito educativo.
-8. `fonojson` permite obtener los datos de la actividad y `Tools/generar_reporte.py` genera un reporte externo.
-
-Los reportes describen lo registrado en el juego y requieren revisión por una persona del área.
-
-## Desarrollo y versiones
-
-La rama `main` contiene la versión experimental actual. El [PR #9](https://github.com/mateocuetoc-hub/SonicFonoKids/pull/9) integró el HUD compacto, la animación de consignas y la bienvenida con inicio mediante Enter.
-
-El código continúa identificándose como **v0.0.13**; esta actualización de documentación no crea una nueva versión del mod.
-
-Los cambios de lógica deben probarse antes de publicarse. Guarda los respaldos fuera de `Lua/` y desarrolla las nuevas funciones en ramas de trabajo.
-
-## Problemas resueltos durante el desarrollo
-
-- comandos duplicados por respaldos `.lua` dentro de `Lua/`;
-- objetos invisibles por offsets incorrectos en los PNG;
-- asignación de sprites y estados por palabra;
-- separación lateral y altura de los pares de pictogramas;
-- limpieza de objetos entre actividades;
-- pausa antes de mostrar el siguiente par;
-- espera obligatoria del registro oral antes de avanzar;
-- registro separado de selección visual y producción oral;
-- cierre de sesión sólo después de evaluar la última palabra;
-- inclusión de `Maps/*.wad` dentro del PK3;
-- cierre de SRB2 por un mapa sin nodos válidos;
-- ejecución de Zone Builder en Linux Mint mediante Wine.
-- conflicto entre el mapa educativo y Greenflower por compartir `MAP01`;
-- conservación de resultados al encadenar las seis actividades;
-- asignación automática de una actividad a cada sección del mapa;
-- checkpoints bloqueados hasta completar la etapa correspondiente;
-- meta educativa bloqueada hasta finalizar transportes;
-- transición automática al juego libre y regreso seguro a `MAPA0`;
-- temporizador HUD con aviso de 30 segundos y cierre anticipado por un adulto;
-- acumulación de contadores y títulos permanentes en el HUD educativo;
-- desaparición de la consigna durante la espera de elección;
-- falta de una entrada animada al cambiar las consignas;
-- dependencia de comandos para el primer inicio del recorrido desde el lanzador.
-
-## Pendientes conocidos
-
-- **Restablecer la bienvenida:** `fonoBienvenidaIniciada` se activa al comenzar y todavía no se restablece al cerrar una partida o recargar un mapa en la misma ejecución. La bienvenida puede no volver a aparecer en esos casos. La corrección debe respetar el reinicio automático del circuito después del premio.
-- **Configurar datos desde la interfaz:** el inicio con Enter usa `Demo_001` y `no_registrada`. Para indicar otro código o edad se utiliza el inicio manual por consola.
-- **Recursos de introducción:** los bocetos de las tres pantallas y las ilustraciones de Junio Sonic con traje de fono todavía no están integrados.
-- **Controles de la interfaz con mando:** la bienvenida y el registro oral actuales se explican con teclado; su adaptación a mando sigue pendiente.
-
-## Próximos pasos
-
-- corregir y comprobar el restablecimiento de la bienvenida;
-- decorar `MAPA0` y diferenciar visualmente cada sala;
-- agregar señalética física para los checkpoints;
-- incorporar la introducción visual **mirar → tocar → decir** cuando se retome el trabajo de ilustraciones;
-- agregar sonidos o instrucciones grabadas y una opción para repetir la consigna;
-- mostrar un resumen de sesión dentro del juego;
-- adaptar el inicio y el registro oral a mando;
-- validar en SRB2 las posiciones y límites de las seis zonas;
-- validar con la profesora la duración y el diseño del periodo de juego libre;
-- ampliar el banco de sílabas, palabras y categorías;
-- explorar una actividad de seguimiento de instrucciones dentro del escenario;
-- mejorar la exportación automática de sesiones;
-- realizar pruebas de usabilidad con supervisión fonoaudiológica;
-- grabar y documentar una demostración académica breve.
-
-## Privacidad y uso responsable
-
-- Utilizar identificadores anónimos como `Nino_001`.
-- No guardar nombres reales ni datos personales sensibles de niños.
-- No interpretar el porcentaje de logro como diagnóstico.
-- Revisar los resultados con una persona formada en Fonoaudiología.
-- Mantener las actividades como apoyo educativo y no como sustituto de atención profesional.
-
----
-
-Proyecto estudiantil en desarrollo activo. El objetivo actual es convertir el bosquejo técnico en una demostración educativa clara, segura y presentable.
-
-### Apariencia de Junio Sonic
-
-FonoKids incluye los sprites de Junio Sonic. En la isla, el circuito y el
-juego libre suma dos mecanicas del mod original, adaptadas para ninos:
-Peelout y Dash Mode. El segundo salto es siempre el Thok de SRB2. En las
-actividades educativas conserva las normales de Sonic: Thok y SpinDash.
-El comando `fonojunio` prende o apaga cada una mientras se juega.
-
-Sprites dibujados por TrippleJaz e indexados, retocados e importados
-por MotorRoach. Adaptación basada en Junio Sonic 1.3 (Open Assets):
-https://mb.srb2.org/threads/junio-sonic.28511/
-
-Programación original: Lach, HellHawkX, Tatsuru y MotdSpork. Dash Mode de
-Wolfy e Iceman404. Sonidos editados por TrippleJaz.
+Es un proyecto sin relación oficial con SEGA ni con Sonic Team Junior. Los recursos de terceros conservan sus créditos y condiciones. El código propio todavía no tiene una licencia definida.
