@@ -21,7 +21,7 @@ class JunioTests(unittest.TestCase):
         lua = (ROOT/"Lua/main.lua").read_text()
         bloque = lua.split("-- === JUNIO SONIC ===", 1)[1]
         nombres = re.findall(r'"sfx_(\w+)"', bloque)
-        self.assertEqual(len(nombres), 5)
+        self.assertEqual(len(nombres), 2)
         for sonido in map(str.upper, nombres):
             datos = (ROOT/f"Sounds/DS{sonido}.ogg").read_bytes()
             self.assertEqual(datos[:4], b"OggS", sonido)

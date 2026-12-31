@@ -556,8 +556,8 @@ Proyecto estudiantil en desarrollo activo. El objetivo actual es convertir el bo
 ### Apariencia de Junio Sonic
 
 FonoKids incluye los sprites de Junio Sonic. En la isla, el circuito y el
-juego libre tiene ademas las mecanicas del mod original, adaptadas para
-ninos: Peelout, Dash Mode, bolita en el aire y Bullet Dash. En las
+juego libre suma dos mecanicas del mod original, adaptadas para ninos:
+Peelout y Dash Mode. El segundo salto es siempre el Thok de SRB2. En las
 actividades educativas conserva las normales de Sonic: Thok y SpinDash.
 El comando `fonojunio` prende o apaga cada una mientras se juega.
 

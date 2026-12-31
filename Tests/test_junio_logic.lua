@@ -9,11 +9,10 @@ S_PLAY_SPINDASH, S_PLAY_JUMP, S_PLAY_FALL, MT_SPINDUST = 5, 6, 7, 8
 S_PLAY_SPRING, S_PLAY_ROLL, MT_THOK, FF_TRANS50 = 9, 10, 11, 0
 PF_SHIELDABILITY, ANGLE_180, MFE_UNDERWATER = 256, 0x80000000, 1
 MF_ENEMY, MF_MONITOR = 1, 2
-sfx_plchrg, sfx_plrles, sfx_tcurl = 1, 2, 3
+sfx_plchrg, sfx_plrles = 1, 2
 sfx_cdfm40, sfx_s3ka2, sfx_spndsh = 6, 7, 8
-sfx_spnwnd, sfx_tdash, sfx_thok = 4, 5, 9
 function freeslot() end
-sfxinfo = {{}, {}, {}, {}, {}}
+sfxinfo = {{}, {}}
 skins = {fonojunio = {normalspeed = 36*FRACUNIT, jumpfactor = FRACUNIT}}
 min, max, abs, leveltime = math.min, math.max, math.abs, 0
 
@@ -83,7 +82,6 @@ end
 for _, mapa in ipairs({100, 101, 103}) do
     gamemap = mapa
     assert(hooks.SpinSpecial(p) == nil and p.junio_carga == nil)
-    assert(hooks.AbilitySpecial(p) == nil and p.junio_bala == nil)
     tics(200)
     assert(p.normalspeed == 36*FRACUNIT and next(sonidos) == nil)
 end
@@ -135,64 +133,27 @@ for _, mapa in ipairs({104, 102, 1}) do
     p.speed = 20*FRACUNIT assert(hooks.SpinSpecial(p) == nil)
     p.speed, enSuelo = 0, false assert(hooks.SpinSpecial(p) == nil)
 
-    -- Bolita: hay que soltar y apretar de nuevo, y solo una vez.
-    sonidos, mo.state = {}, S_PLAY_FALL
-    p.cmd.buttons = BT_JUMP tics(5) assert(mo.state == S_PLAY_FALL)
-    p.cmd.buttons = 0 tics(1) p.cmd.buttons = BT_JUMP tics(1)
-    assert(mo.state == S_PLAY_JUMP and p.pflags & PF_THOKKED ~= 0)
-    p.cmd.buttons = 0 tics(1) p.cmd.buttons = BT_JUMP tics(1)
-    assert(sonidos[sfx_tcurl] == 1)
-    enSuelo, p.pflags, p.cmd.buttons, mo.state = true, 0, 0, S_PLAY_STND
-    tics(1)
-
-    -- Bullet Dash: "mantener" tics el segundo salto y soltar.
-    local function bala(mantener, adelante)
-        enSuelo, sonidos, mo.momz, impulso = false, {}, 9*FRACUNIT, nil
-        p.pflags, mo.state = PF_JUMPED, S_PLAY_JUMP
-        p.cmd.buttons, p.cmd.forwardmove = BT_JUMP, adelante
-        assert(hooks.AbilitySpecial(p) == true)
-        assert(hooks.AbilitySpecial(p) == nil)      -- una por salto
-        tics(mantener)
-        p.cmd.buttons = 0
+    -- Saltar y saltar: en el aire no flota, no frena y no cambia de pose.
+    for _, boton in ipairs({BT_JUMP, BT_SPIN}) do
+        sonidos, impulso, mo.momz, mo.state = {}, nil, 9*FRACUNIT, S_PLAY_JUMP
+        for _ = 1, 10 do
+            p.pflags, p.cmd.buttons = PF_JUMPED, boton tics(3)
+            p.pflags, p.cmd.buttons = PF_JUMPED|PF_THOKKED, 0 tics(3)
+        end
+        assert(mo.momz == 9*FRACUNIT and mo.state == S_PLAY_JUMP)
+        assert(impulso == nil and next(sonidos) == nil)
     end
-
-    bala(3, 0) tics(1)                              -- toque corto: el thok
-    assert(impulso == 60*FRACUNIT and sonidos[sfx_thok] == 1)
-
-    bala(30, 0)                                     -- flota mientras carga
-    assert(mo.momz == 0 and mo.state == S_PLAY_ROLL and impulso == nil)
-    tics(1)
-    assert(impulso == 40*FRACUNIT and mo.momz == 0 and p.aiming == 0)
-    assert(p.junio_bala == nil and sonidos[sfx_tdash] == 1)
-
-    bala(20, 50) tics(1)                            -- adelante: hacia arriba
-    assert(impulso == 0 and mo.momz == 15*FRACUNIT)
-    bala(20, -50) tics(1)                           -- atras: hacia abajo
-    assert(mo.momz == -15*FRACUNIT)
-    bala(60, 0)                                     -- se suelta sola
-    assert(p.junio_bala == nil and impulso == 52*FRACUNIT)
-
-    -- Pegarle a un enemigo da otra; a cualquier otra cosa, no.
-    hooks.MobjDeath({flags = 0}, mo, mo)
-    assert(p.pflags & PF_THOKKED ~= 0)
-    hooks.MobjDeath({flags = MF_ENEMY}, mo, mo)
-    assert(p.pflags & PF_THOKKED == 0)
-    hooks.MobjDeath({flags = MF_ENEMY}, nil, nil)
-
-    -- Si cambia de mapa cargando, no llega flotando ni mirando raro.
-    bala(10, 50) gamemap = 100 tics(1)
-    assert(p.junio_bala == nil and p.aiming == 0)
-    gamemap, enSuelo, mo.state = mapa, true, S_PLAY_STND
-    p.pflags, p.cmd.buttons, p.cmd.forwardmove = 0, 0, 0
+    enSuelo, p.pflags, mo.momz, mo.state = true, 0, 0, S_PLAY_STND
     tics(1)
 end
+
+-- El segundo salto lo maneja SRB2 (thok), no nosotros.
+assert(hooks.AbilitySpecial == nil and hooks.JumpSpinSpecial == nil)
 
 -- El adulto apaga y prende cada mecanica, y cambia el tope.
 comando(p, "peelout") assert(hooks.SpinSpecial(p) == nil)
 comando(p, "peelout") assert(hooks.SpinSpecial(p) == true)
-p.junio_carga, enSuelo, p.pflags = nil, false, PF_JUMPED
-comando(p, "BULLET") assert(hooks.AbilitySpecial(p) == nil)
-comando(p, "bullet") enSuelo, p.pflags = true, 0
+p.junio_carga = nil
 comando(p, "dash") p.speed = 60*FRACUNIT tics(200)
 assert(p.normalspeed == 36*FRACUNIT)
 comando(p, "dash") comando(p, "tope", "80") tics(400)
