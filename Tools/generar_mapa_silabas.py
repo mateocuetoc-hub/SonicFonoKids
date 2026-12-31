@@ -11,7 +11,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Maps/MAPA3.wad"
-TECHO = 320
+TECHO = 256                             # muros bajos: se ve mas cielo
+
+# Un bosque con pocos colores: verde, madera y blanco. Todo es de SRB2.
+# El azul queda solo para el rio, que asi se nota mas.
+PASTO, TIERRA, CORRIENTE = "GFZFLR02", "DIRT", "LWATER1"
+# Tambor y podio: cuero blanco y costado de tronco.
+PARCHE, MADERA = "ACZFLR20", "JNGWD8"
+# Muros: troncos con hojas, y cascadas a los lados del rio.
+TRONCOS, CASCADA = "JNGWL08", "LFALL1"
 
 # Tags que lee Lua/main.lua.
 ORILLA, TAMBOR, RIO, META = 401, 400, 410, 420
@@ -50,7 +58,7 @@ def octogono(cy, piso, textura, tag, alrededor, tag_suelo):
 
 
 def orilla_norte():
-    """Linea de llegada, plaza de baldosas y pasto a los lados."""
+    """Un claro de tierra alrededor del podio y pasto a los lados."""
     xs = (-768, -384, -RADIO, RADIO, 384, 768)
     ys = (NORTE, 640, PODIO_Y-RADIO, PODIO_Y+RADIO, FINAL)
     celdas = []
@@ -59,12 +67,10 @@ def orilla_norte():
             centro = x0 == -RADIO
             if centro and y0 == PODIO_Y-RADIO:
                 continue                    # aqui va el podio
-            if centro and y0 == NORTE:
-                textura = "FNMETA"
-            elif x0 >= -384 and x1 <= 384 and y0 >= 640:
-                textura = "FNPATH"
+            if centro or x0 >= -384 and x1 <= 384 and y0 >= 640:
+                textura = TIERRA
             else:
-                textura = "FNGRASS"
+                textura = PASTO
             celdas.append((caja(x0, y0, x1, y1), 0, textura, META))
     return celdas
 
@@ -74,26 +80,26 @@ def crear_sectores():
     r, s, n = RADIO, CY - RADIO, CY + RADIO
     sectores = [
         # Orilla sur, alrededor del tambor.
-        (caja(-768, -1280, -r, s), 0, "FNGRASS", ORILLA),
-        (caja(-r, -1280, r, s), 0, "FNTRACK", ORILLA),
-        (caja(r, -1280, 768, s), 0, "FNGRASS", ORILLA),
-        (caja(-768, s, -r, n), 0, "FNGRASS", ORILLA),
-        (caja(r, s, 768, n), 0, "FNGRASS", ORILLA),
-        (caja(-768, n, -r, 0), 0, "FNGRASS", ORILLA),
-        (caja(-r, n, r, 0), 0, "FNTRACK", ORILLA),
-        (caja(r, n, 768, 0), 0, "FNGRASS", ORILLA),
+        (caja(-768, -1280, -r, s), 0, PASTO, ORILLA),
+        (caja(-r, -1280, r, s), 0, TIERRA, ORILLA),
+        (caja(r, -1280, 768, s), 0, PASTO, ORILLA),
+        (caja(-768, s, -r, n), 0, PASTO, ORILLA),
+        (caja(r, s, 768, n), 0, PASTO, ORILLA),
+        (caja(-768, n, -r, 0), 0, PASTO, ORILLA),
+        (caja(-r, n, r, 0), 0, TIERRA, ORILLA),
+        (caja(r, n, 768, 0), 0, PASTO, ORILLA),
         # Rio a los dos lados del puente.
-        (caja(-768, 0, -r, NORTE), AGUA, "FNRIO", RIO),
-        (caja(r, 0, 768, NORTE), AGUA, "FNRIO", RIO),
+        (caja(-768, 0, -r, NORTE), AGUA, CORRIENTE, RIO),
+        (caja(r, 0, 768, NORTE), AGUA, CORRIENTE, RIO),
     ]
     sectores += orilla_norte()
-    sectores += octogono(CY, ALTO, "FNDRUM", TAMBOR, "FNGRASS", ORILLA)
-    sectores += octogono(PODIO_Y, ALTO, "FNPODIO", PODIO, "FNPATH", META)
+    sectores += octogono(CY, ALTO, PARCHE, TAMBOR, PASTO, ORILLA)
+    sectores += octogono(PODIO_Y, ALTO, PARCHE, PODIO, TIERRA, META)
 
     # Las piedras se ven como agua hasta que Lua las levanta.
     for i in range(PIEDRAS):
         sectores.append((caja(-r, i*FONDO, r, (i+1)*FONDO),
-                         AGUA, "FNRIO", RIO+1+i))
+                         AGUA, CORRIENTE, RIO+1+i))
 
     return unir_bordes(sectores)
 
@@ -125,13 +131,8 @@ SECTORES = crear_sectores()
 
 
 def cosas():
-    """Inicio del jugador y flores en los margenes: x, y, angulo, tipo."""
-    flores = [
-        (x, y, 0, 800 + (x + y) // 32 % 2, 0)
-        for y in (-1216, -896, -576, -256, 640, 960, 1216)
-        for x in (-672, 672)
-    ]
-    return [(0, -1120, 90, 1, 0)] + flores
+    """Solo el inicio del jugador: x, y, angulo, tipo. Lo demas va en Lua."""
+    return [(0, -1120, 90, 1, 0)]
 
 
 def nombre(texto):
@@ -205,15 +206,15 @@ def crear_mapa():
             v1, v2 = vertice(a), vertice(b)
             angulo = round(math.atan2(b[1]-a[1], b[0]-a[0])
                            * 32768 / math.pi) & 0xFFFF
-            muro = [0, 0, "-", "-", "FNPKWALL", sector]
+            # Las cascadas caen solo a los lados del rio.
+            muro = [0, 0, "-", "-", CASCADA if tag == RIO else TRONCOS,
+                    sector]
 
             if (v2, v1) in bordes:
                 linea = bordes[v2, v1]
                 otro = lados[lineas[linea][5]]
                 tags = {tag, SECTORES[otro[5]][3]}
-                textura = ("FNDRSIDE" if tags & {TAMBOR, PODIO}
-                           else "FNPKWALL")
-                muro[2:5] = otro[2:5] = [textura, textura, "-"]
+                muro[2:5] = otro[2:5] = [MADERA, MADERA, "-"]
                 # 4: dos lados. 1: nadie cae al rio, tampoco desde el puente.
                 lineas[linea][2] = 4 | (1 if RIO in tags else 0)
                 lineas[linea][6] = len(lados)

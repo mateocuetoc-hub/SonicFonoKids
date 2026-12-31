@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LUA = shutil.which("lua5.4") or shutil.which("lua5.3")
 MAR, TIERRA, PILAR, AGUA, BORDE = -24, 500, 580, 590, 599
 MIRADOR, TOBOGAN, GRADA = 561, 562, 563
+PILETA, BROCAL, COLUMNA, JARDIN, CASA = 511, 512, 513, 514, 515
 
 
 class IslaTests(unittest.TestCase):
@@ -109,11 +110,13 @@ class IslaTests(unittest.TestCase):
                                    s.get("floorplane_b", 0))
             if s["id"] == TOBOGAN:      # aqui si queremos resbalar
                 self.assertAlmostEqual(pendiente, 1/3, places=5)
+            elif s["id"] == CASA:       # el techo
+                self.assertEqual(pendiente, 1)
             else:
                 self.assertLess(pendiente, 0.25)
 
     def test_escalones_se_suben_caminando(self):
-        """Sin grietas, y todo desnivel mide 24 o menos, salvo pilares y Mirador."""
+        """Sin grietas, y todo desnivel mide 24 o menos, salvo lo que se salta."""
         for linea in self.linedefs:
             if "sideback" not in linea:
                 self.assertEqual((linea["special"], linea["blocking"]),
@@ -123,7 +126,7 @@ class IslaTests(unittest.TestCase):
                    for k in ("sidefront", "sideback")]
             tags = {self.sectors[s]["id"] for s in dos}
             self.assertEqual("blocking" in linea, tags == {AGUA, BORDE})
-            if tags & {PILAR, MIRADOR, TOBOGAN, GRADA}:
+            if tags & {PILAR, MIRADOR, TOBOGAN, GRADA, COLUMNA, CASA}:
                 continue
             for v in ("v1", "v2"):
                 p = self.vertexs[int(linea[v])]
@@ -166,7 +169,10 @@ class IslaTests(unittest.TestCase):
 
     def test_lugares(self):
         lugares = {
-            (0, 0): (510, 48), (1000, 1000): (540, None),
+            (0, 0): (COLUMNA, 104), (90, 0): (PILETA, 56),
+            (0, -170): (BROCAL, 72), (0, -320): (510, 48),
+            (540, 0): (JARDIN, 64), (0, -540): (550, 48),
+            (890, 0): (CASA, 219), (640, -700): (CASA, 218), (1000, 1000): (540, None),
             (2304, 1280): (540, 104), (2560, 1280): (541, 104),
             (3008, 1280): (542, 120), (2912, 1120): (PILAR, 360),
             (0, -2240): (550, 24), (0, -2816): (552, 40),
@@ -185,7 +191,7 @@ class IslaTests(unittest.TestCase):
                 self.assertAlmostEqual(real[1], alto, delta=0.6)
 
         inicio, = self.things
-        self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, 0, 1))
+        self.assertEqual((inicio["x"], inicio["y"], inicio["type"]), (0, -320, 1))
 
         # Los tramos de cada arco completan el dibujo de 256, sin repetir.
         arcos = [("FNARCO", "y", 1280), ("FNARCOC", "x", 0),
@@ -208,12 +214,35 @@ class IslaTests(unittest.TestCase):
                     fin += largo
                 self.assertEqual(fin, 256, dibujo)
 
+    def test_casitas(self):
+        """Cada casita muestra su frente completo, con la puerta al medio."""
+        muros = {}
+        for l in self.linedefs:
+            a, b = ((self.vertexs[int(l[v])]["x"], self.vertexs[int(l[v])]["y"])
+                    for v in ("v1", "v2"))
+            for lado in ("sidefront", "sideback"):
+                cara = self.sidedefs[int(l[lado])] if lado in l else {}
+                dibujo = cara.get("texturebottom", "")
+                tag = self.sectors[int(cara["sector"])]["id"] if cara else CASA
+                if dibujo.startswith("FNCASA") and tag != CASA:
+                    muros.setdefault(dibujo, []).append(
+                        (cara["offsetx"], math.dist(a, b)))
+        for dibujo, ancho, caras in [("FNCASAL", 128, 8)] + [
+                ("FNCASA" + letra, 256, 2) for letra in "ACDR"]:
+            # Por fuera, los tramos cubren el dibujo entero en cada muro.
+            cubierto = sorted(x for corrido, largo in muros[dibujo]
+                              for x in range(int(corrido), int(corrido+largo)))
+            self.assertEqual(cubierto, sorted(list(range(ancho))*caras))
+        for s in self.sectors:
+            if s["id"] == CASA:
+                self.assertEqual(s["heightfloor"], 160)
+
     def test_adornos_fuera_del_camino(self):
         lua = (ROOT/"Lua/main.lua").read_text()
         isla = lua.split("-- === MAPA4: ISLA FONOKIDS ===", 1)[1]
         bloque = isla.split("local adornos = {", 1)[1].split("\n    }\n", 1)[0]
-        adornos = re.findall(r"\{MT_FONO_\w+, (-?\d+), (-?\d+),", bloque)
-        self.assertEqual(len(adornos), 61)
+        adornos = re.findall(r"\{MT_\w+, (-?\d+), (-?\d+),", bloque)
+        self.assertEqual(len(adornos), 88)
         for x, y in adornos:
             x, y = int(x), int(y)
             tag, _ = self.en(x+.5, y+.3)
@@ -227,6 +256,32 @@ class IslaTests(unittest.TestCase):
         for y in (192, 512, 832, 1152, 1472):   # el Bosque
             self.assertEqual(self.en(-2303, y+1)[0], 530)
 
+    def test_animales_en_su_lugar(self):
+        """Los del pasto viven en el pasto; las aves nunca bajan al agua."""
+        lua = (ROOT/"Lua/main.lua").read_text()
+        vida = lua.split("-- === VIDA DE LA ISLA ===", 1)[1]
+        def lista(nombre):
+            bloque = vida.split(f"local {nombre} = {{", 1)[1]
+            return [(int(x), int(y)) for x, y in re.findall(
+                r"(-?\d+), (-?\d+)\}", bloque.split("\n    }\n", 1)[0])]
+        casas, sitios = lista("casas"), lista("sitios")
+        self.assertEqual((len(casas), len(sitios)), (12, 22))
+        for x, y in casas:
+            self.assertEqual(self.en(x+.5, y+.3)[0], TIERRA, (x, y))
+        for x, y in sitios:
+            self.assertIn(self.en(x+.5, y+.3)[0],
+                          (TIERRA, BROCAL, CASA, MIRADOR, 520, 530, 550), (x, y))
+
+    def test_pisos_y_muros_del_juego(self):
+        """Se usa lo que trae SRB2; propio, solo lo que el juego no tiene."""
+        propios = {t for s in self.sectors for t in (s["texturefloor"],)
+                   if t.startswith("FN")}
+        self.assertEqual(propios, {"FNTOBO", "FNDRUM", "FNMETA", "FNPODIO"})
+        muros = {t for s in self.sidedefs for t in (s.get("texturebottom"),)
+                 if t and t.startswith("FN")}
+        self.assertEqual(muros, {"FNDRSIDE", "FNCASAL", "FNCASAA", "FNCASAC",
+                                 "FNCASAD", "FNCASAR"})
+
     def test_generadores(self):
         for nombre in ("mapa", "recursos"):
             r = subprocess.run(
@@ -236,9 +291,15 @@ class IslaTests(unittest.TestCase):
 
     @unittest.skipUnless(LUA, "Falta Lua: sudo apt install lua5.4")
     def test_viaje_de_ida_y_vuelta(self):
-        r = subprocess.run([LUA, "Tests/test_isla_logic.lua"],
-                           cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for nombre in ("isla", "vida"):
+            r = subprocess.run([LUA, f"Tests/test_{nombre}_logic.lua"],
+                               cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_el_juego_parte_en_la_isla(self):
+        for archivo in ("probar.sh", "run-opengl.sh"):
+            orden = (ROOT/archivo).read_text()
+            self.assertRegex(orden, r"-warp \"?(\$\{1:-)?MAPA4", archivo)
 
 
 if __name__ == "__main__":

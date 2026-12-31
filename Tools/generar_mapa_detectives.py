@@ -14,7 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Maps/MAPA1.wad"
-WALL = "FNWALL"
+WALL = "WOODLEAF"                       # seto alto: el claro de un bosque
+STEP, GATE = "GFZBLOCK", "WOODWLL3"     # escalones y puerta cerrada
 FLOOR = "GFZFLR02"
 SKY = "F_SKY1"
 
@@ -40,19 +41,19 @@ class Room:
 # The four corner areas are identical in size and have the same brightness.
 # Coordinates and tags are stable integration points for the next Lua phase.
 ROOMS = [
-    Room(-1152, -1152, -384, -384, 201, 255, floor_flat="FNCOURT"), # mano
+    Room(-1152, -1152, -384, -384, 201, 255, floor_flat="GFZFLR10"), # mano
     Room(-384, -1152, 384, -384, 200, 240),   # start
-    Room(384, -1152, 1152, -384, 202, 255, floor_flat="FNCOURT"),  # pato
-    Room(-1152, -384, -384, 384, 206, 232, floor_flat="FNPATH"),
-    Room(-384, -384, 384, 384, 205, 248, floor_flat="FNPAVE"), # plaza
-    Room(384, -384, 1152, 384, 207, 232, floor_flat="FNPATH"),
-    Room(-1152, 384, -384, 1152, 203, 255, floor_flat="FNCOURT"),  # barco
-    Room(-384, 384, 384, 1152, 208, 240, floor_flat="FNPATH"),
-    Room(384, 384, 1152, 1152, 204, 255, floor_flat="FNCOURT"),    # mapa
+    Room(384, -1152, 1152, -384, 202, 255, floor_flat="GFZFLR10"),  # pato
+    Room(-1152, -384, -384, 384, 206, 232, floor_flat="JNGFLR16"),
+    Room(-384, -384, 384, 384, 205, 248, floor_flat="GFZFLR15"), # plaza
+    Room(384, -384, 1152, 384, 207, 232, floor_flat="JNGFLR16"),
+    Room(-1152, 384, -384, 1152, 203, 255, floor_flat="GFZFLR10"),  # barco
+    Room(-384, 384, 384, 1152, 208, 240, floor_flat="JNGFLR16"),
+    Room(384, 384, 1152, 1152, 204, 255, floor_flat="GFZFLR10"),    # mapa
     Room(-384, 1152, 384, 1408, 210, 224, 0, FLOOR), # closed gate
-    Room(-384, 1408, 384, 1920, 211, 255),   # plaza final
-    Room(-384, 1920, 384, 1984, 212, 232, floor=16), # escalon
-    Room(-384, 1984, 384, 2176, 213, 255, floor=32), # escenario
+    Room(-384, 1408, 384, 1920, 211, 255, floor_flat="GFZFLR10"),   # plaza final
+    Room(-384, 1920, 384, 1984, 212, 232, floor=16, floor_flat="GFZFLR15"), # escalon
+    Room(-384, 1984, 384, 2176, 213, 255, floor=32, floor_flat="GFZFLR15"), # escenario
 ]
 
 def name8(name):
@@ -123,9 +124,9 @@ def build_map():
                 line = lines[line_id]
                 assert line[6] == 0xFFFF, "Three sectors share an edge"
                 front = sides[line[5]][5]
-                sides[line[5]] = (0, 0, name8(WALL), name8(WALL), name8("-"), front)
+                sides[line[5]] = (0, 0, name8(GATE), name8(STEP), name8("-"), front)
                 line[2] = 4 # two-sided, no blocking flag
-                line[6] = side(sector, upper=WALL, lower=WALL)
+                line[6] = side(sector, upper=GATE, lower=STEP)
                 direction = 1
             else:
                 assert (start, end) not in edge_ids

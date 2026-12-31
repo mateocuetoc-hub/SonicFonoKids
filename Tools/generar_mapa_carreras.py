@@ -14,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Maps/MAPA2.wad"
-WALL = "FNPKWALL"
 FLOOR = "FNPAVE"
 SKY = "F_SKY1"
 
@@ -30,6 +29,7 @@ class Room:
     ceiling_flat: str = SKY
     floor: int = 0
     floor_flat: str = FLOOR
+    wall: str = "GFZROCK"
 
     @property
     def corners(self):
@@ -75,6 +75,34 @@ IMPULSORES = (
     (-3136, 2976, 270),   # 327, bajada del lado oeste
 )
 
+# La vuelta viaja por cinco mundos, con texturas y objetos de SRB2.
+# Tramos, pasto, pista, muro y adornos de cada pared, por numero de Thing:
+# el grande va al medio; los medianos y los chicos, a los lados.
+MUNDOS = (
+    # Parque: de la salida a CP1. Arboles, arbustos con frutas y flores.
+    ((300, 306, 307, 309, 310, 312, 313, 315, 316, 308),
+     "GFZFLR02", "JNGFLR15", "GFZROCK",
+     (806, 808, 807), (801, 804, 803), (800, 802)),
+    # Selva: de CP1 a CP2.
+    ((301, 317, 318, 319, 320, 321, 322, 323, 324, 325, 311),
+     "JNGGRS05", "JNGFLR13", "JNGWL08",
+     (1307, 1600), (1470, 1306), (1471, 2009)),
+    # Playa: de CP2 a CP3, entre cascadas.
+    ((302, 326, 327, 328, 329, 330, 314),
+     "SANDFLR", "WOODFLR4", "LFALL1",
+     (1473, 1475), (1405, 1404), (1435, 1434)),
+    # Jardin: de CP3 a la meta.
+    ((303, 331, 332, 333, 304, 305),
+     "FWALL_04", "JNGFLR16", "HCOMB05",
+     (808, 813), (1400, 1401, 1403), (1430, 1431, 1433)),
+    # Nieve: la ruta alternativa, con mas anillos.
+    (tuple(range(334, 341)),
+     "ACZFLR20", "FLOWW_01", "ICEWALL9",
+     (2102, 1853, 2103), (1851, 1857, 1859), (2100, 2101)),
+)
+MUNDO = {tag: mundo for mundo in MUNDOS for tag in mundo[0]}
+
+
 def altura_piso(tag, este, norte):
     if tag in RELIEVE_Y:
         return RELIEVE_Y[tag][norte]
@@ -90,6 +118,17 @@ def crear_sectores():
         for row,tags in enumerate(TAGS)
         for col,tag in enumerate(tags)
         if tag is not None
+    }
+
+    # Muros mas bajos, para ver el cielo. Junto a una colina el techo sigue
+    # alto: asi un salto desde arriba no choca con nada invisible.
+    relieve = {
+        (col,row) for col,row in occupied
+        if TAGS[row][col] in RELIEVE_X or TAGS[row][col] in RELIEVE_Y
+    }
+    altos = relieve | {
+        (col+dx,row+dy) for col,row in relieve
+        for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))
     }
 
     rooms = []
@@ -124,10 +163,11 @@ def crear_sectores():
                         )
                     )
 
-                    flat = "FNGRASS"
+                    _, pasto, pista, muro, *_ = MUNDO[tag]
+                    flat = pasto
 
                     if road:
-                        flat = "FNALT" if tag>=334 else "FNTRACK"
+                        flat = pista
 
                         if tag==300 and 416<=u<480:
                             flat = "FNMETA"
@@ -136,15 +176,17 @@ def crear_sectores():
                             (tag==302 and 416<=u<480)
                             or (tag in (301,303) and 416<=v<480)
                         ):
-                            flat = "FNCPMARK"
+                            flat = "DISCO1"
 
                     rooms.append(
                         Room(
                             X[col]+a,Y[row]+c,
                             X[col]+b,Y[row]+d,
                             tag,248,
+                            ceiling=320 if (col,row) in altos else 224,
                             floor=altura_piso(tag,b,d),
-                            floor_flat=flat
+                            floor_flat=flat,
+                            wall=muro
                         )
                     )
 
@@ -155,8 +197,8 @@ ROOMS = crear_sectores()
 
 
 def decoraciones():
-    """Native Things and custom sprites at solid wall margins."""
-    native, custom = [], []
+    """Things de SRB2 junto a los muros: x, y, angulo, tipo, banderas."""
+    cosas = []
 
     occupied = {
         (col,row)
@@ -165,59 +207,35 @@ def decoraciones():
         if tag is not None
     }
 
-    for row,tags in enumerate(TAGS):
-        for col,tag in enumerate(tags):
+    for col,row in sorted(occupied, key=lambda p: TAGS[p[1]][p[0]]):
+        tag = TAGS[row][col]
+        cx = (X[col]+X[col+1])//2
+        cy = (Y[row]+Y[row+1])//2
+        *_, grandes, medianos, chicos = MUNDO[tag]
 
-            if tag is None:
+        for i,(dx,dy) in enumerate(((-1,0),(1,0),(0,-1),(0,1))):
+            if (col+dx,row+dy) in occupied:
                 continue
 
-            cx = (X[col]+X[col+1])//2
-            cy = (Y[row]+Y[row+1])//2
+            for offset in (-208,-104,0,104,208):
+                n = tag+i+offset//104
 
-            walls = [
-                (dx,dy)
-                for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))
-                if (col+dx,row+dy) not in occupied
-            ]
+                if offset == 0:
+                    # Banderas en la meta y en cada CP.
+                    tipo = (1128+i%2 if tag < 304
+                            else grandes[n % len(grandes)])
+                elif offset in (-208,208):
+                    tipo = medianos[n % len(medianos)]
+                else:
+                    tipo = chicos[n % len(chicos)]
 
-            def position(dx,dy,offset):
-                return (
-                    cx+dx*320-dy*offset,
-                    cy+dy*320+dx*offset
-                )
+                cosas.append((
+                    cx+dx*320-dy*offset, cy+dy*320+dx*offset, 0, tipo,
+                    # La palmera nace en la copa: 160 sobre el piso.
+                    160<<4 if tipo in (1473,1475) else 0
+                ))
 
-            # Flores y girasoles animados.
-            for i,(dx,dy) in enumerate(walls):
-
-                x,y = position(
-                    dx,dy,208 if tag%2==0 else -208
-                )
-
-                kind = 801 if (tag+i)%3==0 else 800
-
-                native.append((x,y,0,kind,0))
-
-            # Dos estandartes en la meta y cada CP.
-            if tag in (300,301,302,303):
-
-                for dx,dy in walls:
-
-                    x,y = position(dx,dy,0)
-                    custom.append((tag,x,y,"bandera"))
-
-            else:
-
-                dx,dy = walls[tag % len(walls)]
-                x,y = position(dx,dy,0)
-
-                kind = "palmera" if (
-                    (tag<334 and tag%2==0)
-                    or tag in (335,337,339)
-                ) else "jardinera"
-
-                custom.append((tag,x,y,kind))
-
-    return native, custom
+    return cosas
 
 
 def name8(name):
@@ -288,15 +306,15 @@ def build_map():
                 line = lines[line_id]
                 assert line[6] == 0xFFFF, "Three sectors share an edge"
                 front = sides[line[5]][5]
-                sides[line[5]] = (0, 0, name8(WALL), name8(WALL), name8("-"), front)
+                sides[line[5]] = (0, 0, name8(ROOMS[front].wall), name8(ROOMS[front].wall), name8("-"), front)
                 line[2] = 4 # two-sided, no blocking flag
-                line[6] = side(sector, upper=WALL, lower=WALL)
+                line[6] = side(sector, upper=room.wall, lower=room.wall)
                 direction = 1
             else:
                 assert (start, end) not in edge_ids
                 line_id = len(lines)
                 edge_ids[(start, end)] = line_id
-                lines.append([start, end, 1, 0, 0, side(sector, middle=WALL), 0xFFFF])
+                lines.append([start, end, 1, 0, 0, side(sector, middle=room.wall), 0xFFFF])
                 direction = 0
             angle = {(1,0):0, (0,1):16384, (-1,0):32768, (0,-1):49152}[
                 (int(math.copysign(1,b[0]-a[0])) if b[0]!=a[0] else 0,
@@ -322,8 +340,7 @@ def build_map():
                 r.light, 0, r.tag) for r in ROOMS]
     # Player 1: south straight, tag 305, 448 units before the meta sector.
     # Non-blocking native scenery; no enemies or pickups.
-    native, _ = decoraciones()
-    things = [(-2240, -3584, 0, 1, 0)] + native
+    things = [(-2240, -3584, 0, 1, 0)] + decoraciones()
     things += [(x, y, angulo, 545, 0) for x, y, angulo in IMPULSORES]
     lumps = [
         ("MAPA2", b""),

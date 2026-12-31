@@ -13,7 +13,6 @@ local fonoFlujoSesion
 local fonoReiniciarFlujo
 local fonoCentroActividad
 local fonoLimpiarCheckpointsVisuales
-local fonoLimpiarMuroMeta
 local fonoLimpiarObjetosPares
 local fonoSetHud
 local fonoAplicarSpritePalabra
@@ -61,11 +60,13 @@ local function fonoMapaAparte()
     return gamemap >= 102 and gamemap <= 104
 end
 
--- Recuerda si el nino salio desde la isla, para llevarlo de vuelta.
-local fonoIsla = {mapa = 104, viaje = false, origen = nil}
+-- La isla es el centro del juego: se parte ahi y todo vuelve ahi.
+-- El menu quedo solo para el adulto, con el comando fonomenu.
+-- "origen" recuerda de que nivel viene, para aparecer frente a su portal.
+local fonoIsla = {mapa = 104, origen = nil}
 
 function fonoIsla.regreso()
-    return fonoIsla.viaje and "MAPA4" or "MAPA0"
+    return "MAPA4"
 end
 
 local function fonoRegistrarComando(nombre, accion)
@@ -652,21 +653,13 @@ end)
 -- Objetos educativos tocables
 -- ================================
 
-freeslot("MT_FONO_OBJETO", "MT_FONO_MURO")
+freeslot("MT_FONO_OBJETO")
 
 mobjinfo[MT_FONO_OBJETO] = {
     spawnstate = mobjinfo[MT_RING].spawnstate,
     radius = 16*FRACUNIT,
     height = 32*FRACUNIT,
     flags = MF_SPECIAL|MF_NOGRAVITY
-}
-
--- Bloque invisible y solido para cerrar fisicamente la meta educativa.
-mobjinfo[MT_FONO_MURO] = {
-    spawnstate = mobjinfo[MT_THOK].spawnstate,
-    radius = 64*FRACUNIT,
-    height = 256*FRACUNIT,
-    flags = MF_SOLID|MF_NOGRAVITY
 }
 
 local objetosFono = {}
@@ -2334,6 +2327,23 @@ crearSiguienteParFono = function(player)
         fonoSetHud(player, lineaHud1, lineaHud2, TICRATE * 10)
     end
 
+    -- Si el nino se quedo donde van los dibujos, salen al otro lado del
+    -- claro y queda mirandolos. Si no, tocaria uno sin querer elegirlo.
+    local centro = fonoCentroActividad
+
+    if centro ~= nil and fonoFlujoSesion.activo == true
+    and gamemap == fonoFlujoSesion.mapaEducativo then
+        local x = centro.x + 120*cos(centro.angle)
+        local y = centro.y + 120*sin(centro.angle)
+
+        if R_PointToDist2(player.mo.x, player.mo.y, x, y)
+        < 160*FRACUNIT then
+            centro.angle = centro.angle + ANGLE_180
+            player.mo.angle = R_PointToAngle2(player.mo.x, player.mo.y,
+                2*centro.x - x, 2*centro.y - y)
+        end
+    end
+
     -- Ojo: usamos este orden porque ya quedo probado que coincide
     -- con izquierda/derecha real dentro del juego.
     crearObjetoFonoPar(player, izquierda, 1)
@@ -3476,58 +3486,60 @@ addHook("HUD", function(v, player)
     v.drawString(160, 170, "DEMO_001 | EDAD SIN REGISTRAR", 0, "small-center")
 end, "game")
 
+-- "La vuelta al cerro": seis claros alrededor de una laguna, y al centro
+-- un cerro con la meta. El mapa sale de Tools/generar_mapa_aventura.py.
 local fonoMapaAventura = {
     sectorInicio = 100,
-    sectorMeta = 160,
+    sectorPuente = 161,
+    sectorMeta = 170,
     checkpointsTotal = 5,
-    inicioX = -7072 * FRACUNIT,
-    inicioY = 0,
+    inicioX = 0,
+    inicioY = -1840 * FRACUNIT,
     inicioZ = 0,
-    limiteBloqueoMetaX = 4624 * FRACUNIT,
-    limiteMetaX = 4768 * FRACUNIT
+    inicioAngulo = ANGLE_90
 }
 
+-- Un checkpoint en cada camino, mirando al claro que sigue.
 local fonoCheckpointsMapa = {
     {
-        x = -6272 * FRACUNIT,
-        y = 0,
+        x = -781 * FRACUNIT,
+        y = -1189 * FRACUNIT,
         z = 0,
-        siguienteX = -5248 * FRACUNIT,
-        siguienteY = 0
+        siguienteX = -1420 * FRACUNIT,
+        siguienteY = -820 * FRACUNIT
     },
     {
-        x = -4224 * FRACUNIT,
-        y = 192 * FRACUNIT,
+        x = -1420 * FRACUNIT,
+        y = 82 * FRACUNIT,
         z = 0,
-        siguienteX = -2944 * FRACUNIT,
-        siguienteY = 512 * FRACUNIT
+        siguienteX = -1420 * FRACUNIT,
+        siguienteY = 820 * FRACUNIT
     },
     {
-        x = -1920 * FRACUNIT,
-        y = 256 * FRACUNIT,
+        x = -639 * FRACUNIT,
+        y = 1271 * FRACUNIT,
         z = 0,
-        siguienteX = -640 * FRACUNIT,
-        siguienteY = -512 * FRACUNIT
+        siguienteX = 0,
+        siguienteY = 1640 * FRACUNIT
     },
     {
-        x = 384 * FRACUNIT,
-        y = -384 * FRACUNIT,
+        x = 781 * FRACUNIT,
+        y = 1189 * FRACUNIT,
         z = 0,
-        siguienteX = 1920 * FRACUNIT,
-        siguienteY = -704 * FRACUNIT
+        siguienteX = 1420 * FRACUNIT,
+        siguienteY = 820 * FRACUNIT
     },
     {
-        x = 3264 * FRACUNIT,
-        y = 0,
+        x = 1420 * FRACUNIT,
+        y = -82 * FRACUNIT,
         z = 0,
-        siguienteX = 4224 * FRACUNIT,
-        siguienteY = 0
+        siguienteX = 1420 * FRACUNIT,
+        siguienteY = -820 * FRACUNIT
     }
 }
 
 local fonoCheckpointsVisuales = {}
 local fonoIndiceCheckpointVisual = {}
-local fonoMuroMeta = {}
 
 fonoLimpiarCheckpointsVisuales = function()
     for i = 1, #fonoCheckpointsVisuales do
@@ -3555,33 +3567,6 @@ local function fonoCrearCheckpointsVisuales()
                 datos.siguienteX, datos.siguienteY)
             fonoIndiceCheckpointVisual[checkpoint] = i
             table.insert(fonoCheckpointsVisuales, checkpoint)
-        end
-    end
-end
-
-fonoLimpiarMuroMeta = function()
-    for i = 1, #fonoMuroMeta do
-        local bloque = fonoMuroMeta[i]
-
-        if bloque ~= nil and bloque.valid then
-            P_RemoveMobj(bloque)
-        end
-    end
-
-    fonoMuroMeta = {}
-end
-
-
-local function fonoCrearMuroMeta()
-    fonoLimpiarMuroMeta()
-
-    -- Siete bloques superpuestos cierran todo el ancho del ultimo pasillo.
-    for y = -384, 384, 128 do
-        local bloque = P_SpawnMobj(4704 * FRACUNIT, y * FRACUNIT,
-            0, MT_FONO_MURO)
-
-        if bloque ~= nil then
-            table.insert(fonoMuroMeta, bloque)
         end
     end
 end
@@ -3692,10 +3677,6 @@ fonoReiniciarFlujo = function()
     if fonoLimpiarCheckpointsVisuales ~= nil then
         fonoLimpiarCheckpointsVisuales()
     end
-
-    if fonoLimpiarMuroMeta ~= nil then
-        fonoLimpiarMuroMeta()
-    end
 end
 
 local fonoActividadesAventura = {
@@ -3704,7 +3685,9 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA MA",
         sector = 100,
         checkpoint = 101,
-        centro = { x = -6784 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        -- Un poco a la derecha: deja a la vista el cerro y la salida.
+        centro = { x = 0, y = -1640 * FRACUNIT,
+            z = 0, angle = 60 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "MA", fonoDefinicionesPares.MA, "ETAPA 1/6: Silaba inicial MA")
         end
@@ -3714,7 +3697,8 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA PA",
         sector = 110,
         checkpoint = 111,
-        centro = { x = -5248 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = -1420 * FRACUNIT, y = -820 * FRACUNIT,
+            z = 0, angle = 150 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "PA", fonoDefinicionesPares.PA, "ETAPA 2/6: Silaba inicial PA")
         end
@@ -3724,8 +3708,8 @@ local fonoActividadesAventura = {
         nombreCorto = "SILABA BA",
         sector = 120,
         checkpoint = 121,
-        centro = { x = -2944 * FRACUNIT, y = 512 * FRACUNIT,
-            z = 0, angle = 0 },
+        centro = { x = -1420 * FRACUNIT, y = 820 * FRACUNIT,
+            z = 0, angle = 90 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesSilaba(player, "BA", fonoDefinicionesPares.BA, "ETAPA 3/6: Silaba inicial BA")
         end
@@ -3735,8 +3719,8 @@ local fonoActividadesAventura = {
         nombreCorto = "ANIMALES",
         sector = 130,
         checkpoint = 131,
-        centro = { x = -640 * FRACUNIT, y = -512 * FRACUNIT,
-            z = 0, angle = 0 },
+        centro = { x = 0, y = 1640 * FRACUNIT,
+            z = 0, angle = 30 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "animal", fonoDefinicionesPares.animal, "ETAPA 4/6: Vocabulario ANIMALES")
         end
@@ -3746,7 +3730,8 @@ local fonoActividadesAventura = {
         nombreCorto = "COMIDAS",
         sector = 140,
         checkpoint = 150,
-        centro = { x = 1920 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = 1420 * FRACUNIT, y = 820 * FRACUNIT,
+            z = 0, angle = -30 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "comida", fonoDefinicionesPares.comida, "ETAPA 5/6: Vocabulario COMIDAS")
         end
@@ -3756,7 +3741,8 @@ local fonoActividadesAventura = {
         nombreCorto = "TRANSPORTES",
         sector = 160,
         checkpoint = nil,
-        centro = { x = 4224 * FRACUNIT, y = 0, z = 0, angle = 0 },
+        centro = { x = 1420 * FRACUNIT, y = -820 * FRACUNIT,
+            z = 0, angle = -90 * ANG1 },
         iniciar = function(player)
             fonoIniciarParesCategoria(player, "transporte", fonoDefinicionesPares.transporte, "ETAPA 6/6: Vocabulario TRANSPORTES")
         end
@@ -3824,14 +3810,13 @@ local function fonoAvisarPasoBloqueado(player, titulo, mensaje)
 end
 
 local function fonoPrepararMeta(player)
-    fonoLimpiarMuroMeta()
     fonoFlujoSesion.fase = "meta_lista"
 
     CONS_Printf(player, "Todas las actividades fueron completadas.")
-    CONS_Printf(player, "Meta desbloqueada: avanza hasta el final del recorrido.")
+    CONS_Printf(player, "Meta desbloqueada: cruza el puente y sube al cerro.")
 
     if fonoSetHud ~= nil then
-        fonoSetHud(player, "¡META DESBLOQUEADA!", "LLEGA AL FINAL", TICRATE * 8)
+        fonoSetHud(player, "¡META DESBLOQUEADA!", "SUBE AL CERRO", TICRATE * 8)
     end
 end
 
@@ -3877,13 +3862,12 @@ local function fonoIniciarCicloEducativo(player, esReinicioAutomatico)
     fonoReiniciarFlujo()
     fonoFlujoSesion.activo = true
     fonoCrearCheckpointsVisuales()
-    fonoCrearMuroMeta()
 
     P_SetOrigin(player.mo, fonoMapaAventura.inicioX,
         fonoMapaAventura.inicioY, fonoMapaAventura.inicioZ)
     player.starpostnum = 0
     player.starpostbit = 0
-    player.mo.angle = 0
+    player.mo.angle = fonoMapaAventura.inicioAngulo
     player.mo.momx = 0
     player.mo.momy = 0
     player.mo.momz = 0
@@ -4208,16 +4192,13 @@ addHook("PlayerThink", function(player)
         local actividad = fonoActividadesAventura[indice]
 
         if actividad ~= nil
-        and sectorActual == actividad.sector
-        and not (indice == #fonoActividadesAventura
-        and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX) then
+        and sectorActual == actividad.sector then
             fonoGuardarPosicionSegura(player)
         end
 
         if actividad ~= nil
         and indice == #fonoActividadesAventura
-        and sectorActual == fonoMapaAventura.sectorMeta
-        and player.mo.x >= fonoMapaAventura.limiteBloqueoMetaX
+        and sectorActual == fonoMapaAventura.sectorPuente
         and fonoFlujoSesion.fase == "educativa" then
             fonoRegresarAPosicionSegura(player)
             fonoAvisarPasoBloqueado(player, "META BLOQUEADA",
@@ -4260,8 +4241,7 @@ addHook("PlayerThink", function(player)
                 fonoIniciarActividadAventura(player, indice + 1)
             end
         elseif fonoFlujoSesion.fase == "meta_lista"
-        and sectorActual == fonoMapaAventura.sectorMeta
-        and player.mo.x >= fonoMapaAventura.limiteMetaX then
+        and sectorActual == fonoMapaAventura.sectorMeta then
             CONS_Printf(player, "¡Meta alcanzada! Elige tu premio.")
             fonoFlujoSesion.fase = "eligiendo_premio"
         end
@@ -4280,18 +4260,6 @@ do
         return gamemap == fonoFlujoSesion.mapaEducativo
             and fonoFlujoSesion.fase == "eligiendo_premio"
     end
-
-    -- La meta es una salida del motor: a los 3 segundos cambiaba de mapa
-    -- sola, sin esperar la eleccion. Desde aqui solo decide el menu.
-    addHook("MapLoad", function()
-        if gamemap ~= fonoFlujoSesion.mapaEducativo then return end
-
-        for sector in sectors.iterate do
-            if sector.tag == fonoMapaAventura.sectorMeta then
-                sector.specialflags = sector.specialflags & ~SSF_EXIT
-            end
-        end
-    end)
 
     addHook("PlayerCmd", function(player, cmd)
         if cmd == nil or not eligiendo() then return end
@@ -4324,8 +4292,7 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 130, 230, 22, 31)
-        v.drawString(160, 137, fonoIsla.viaje
-            and "3 - VOLVER A LA ISLA" or "3 - VOLVER AL INICIO",
+        v.drawString(160, 137, "3 - VOLVER A LA ISLA",
             0, "thin-center")
     end, "game")
 
@@ -4382,7 +4349,7 @@ addHook("HUD", function(v, player)
     elseif fonoFlujoSesion.fase == "buscando_seccion" then
         estado = "SIGUE A LA PROXIMA SALA"
     elseif fonoFlujoSesion.fase == "meta_lista" then
-        estado = "META ABIERTA: LLEGA AL FINAL"
+        estado = "META ABIERTA: SUBE AL CERRO"
     end
 
     if estado ~= "" then
@@ -5036,43 +5003,6 @@ mobjinfo[MT_FONO_ESTANTARTE] = {
     flags = MF_NOGRAVITY
 }
 
-addHook("MapLoad", function()
-
-    if gamemap ~= 101 then return end
-
-    for sector in sectors.iterate do
-
-        if sector.tag == 213 then
-
-            for _, x in ipairs({-240, 240}) do
-
-                local bandera = P_SpawnMobj(
-                    x*FRACUNIT,
-                    2080*FRACUNIT,
-                    sector.floorheight,
-                    MT_FONO_ESTANTARTE
-                )
-
-                if bandera ~= nil and bandera.valid then
-                    bandera.renderflags = RF_ABSOLUTEOFFSETS
-                    bandera.spritexoffset = 48*FRACUNIT
-                    bandera.spriteyoffset = 128*FRACUNIT
-                    bandera.scale = FRACUNIT
-                    bandera.tics = -1
-                end
-
-            end
-
-            print("Estandartes de celebracion creados.")
-            break
-
-        end
-
-    end
-
-end)
-
-
 -- =========================================
 -- HUD_CONFETI_DETECTIVES
 -- =========================================
@@ -5181,55 +5111,40 @@ mobjinfo[MT_FONO_JARDINERA] = {
 }
 
 addHook("MapLoad", function()
-
     if gamemap ~= 101 then return end
 
-    for sector in sectors.iterate do
+    -- Tipo, x, y. Cada adorno se repite en los cuatro lados: asi los
+    -- cuatro dibujos se ven igual de llamativos y ninguno da pistas.
+    for _, dato in ipairs({
+        {MT_BSZCLUSTER_CYAN, 330, 330}, {MT_BERRYBUSH, 100, 340},
+        {MT_BSZCLUSTER_CYAN, 330, 170},
+        {MT_GFZTREE, 1080, 1080}, {MT_GFZBERRYTREE, 1080, 480},
+        {MT_GFZCHERRYTREE, 480, 1080}, {MT_BLUEBERRYBUSH, 1080, 300},
+        {MT_BSZTULIP_YELLOW, 460, 460}, {MT_BSZTULIP_RED, 460, 620},
+        {MT_BSZTULIP_RED, 620, 460}, {MT_BSZTULIP_PURPLE, 460, 780},
+        {MT_BSZTULIP_PURPLE, 780, 460}
+    }) do
+        for lado = 0, 3 do
+            local objeto = P_SpawnMobj(
+                dato[2]*(lado < 2 and 1 or -1)*FRACUNIT,
+                dato[3]*(lado % 2 == 0 and 1 or -1)*FRACUNIT, 0, dato[1])
 
-        if sector.tag == 205 then
-
-            local function decorar(x, y, tipo, ancho, alto)
-
-                local objeto = P_SpawnMobj(
-                    x*FRACUNIT,
-                    y*FRACUNIT,
-                    sector.floorheight,
-                    tipo
-                )
-
-                if objeto ~= nil and objeto.valid then
-                    objeto.renderflags = RF_ABSOLUTEOFFSETS
-                    objeto.spritexoffset = ancho*FRACUNIT
-                    objeto.spriteyoffset = alto*FRACUNIT
-                    objeto.scale = FRACUNIT
-                    objeto.tics = -1
-                end
-
-            end
-
-            for _, lado in ipairs({-1,1}) do
-                for _, y in ipairs({-280,280}) do
-
-                    decorar(
-                        lado*280,y,
-                        MT_FONO_PALMERA,72,192
-                    )
-
-                    decorar(
-                        lado*150,y,
-                        MT_FONO_JARDINERA,48,48
-                    )
-
-                end
-            end
-
-            print("Parque de Detectives decorado.")
-            break
-
+            objeto.flags = objeto.flags & ~MF_SOLID
         end
-
     end
 
+    -- La plaza final, a ambos lados del escenario.
+    for _, dato in ipairs({
+        {MT_GFZCHERRYTREE, 320, 1660}, {MT_BERRYBUSH, 330, 1860},
+        {MT_BSZTALLFLOWER_YELLOW, 240, 2080}
+    }) do
+        for lado = -1, 1, 2 do
+            local objeto = P_SpawnMobj(dato[2]*lado*FRACUNIT,
+                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+
+            objeto.flags = objeto.flags & ~MF_SOLID
+        end
+    end
 end)
 
 -- =========================================
@@ -5397,7 +5312,7 @@ addHook("HUD", function(v, player)
 
     v.drawString(
         160, 106,
-        fonoIsla.viaje and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+        "2 - VOLVER A LA ISLA",
         0,
         "thin-center"
     )
@@ -5661,8 +5576,7 @@ do
             V_YELLOWMAP, "thin-center")
 
         v.drawFill(45, 123, 230, 22, 31)
-        v.drawString(160, 130, fonoIsla.viaje
-            and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+        v.drawString(160, 130, "2 - VOLVER A LA ISLA",
             0, "thin-center")
     end
 
@@ -6002,114 +5916,62 @@ end
 -- === FIN MAPA2: ENTREGA 2 ===
 
 -- === MAPA2: DECORACION DEL PARQUE ===
+-- Las plantas y banderas van en el mapa: estan en MUNDOS, dentro de
+-- Tools/generar_mapa_carreras.py. Aqui se vuelven inofensivas y se suma
+-- el publico: animales que saltan de alegria al borde de la pista.
 do
-    local elementos = {
-        {304, -3456, -3584, "palmera"},
-        {305, -2240, -3264, "jardinera"},
-        {300, -1344, -3904, "bandera"},
-        {300, -1344, -3264, "bandera"},
-        {306, -448, -3904, "palmera"},
-        {307, 448, -3264, "jardinera"},
-        {309, 1344, -3264, "jardinera"},
-        {310, 2560, -3584, "palmera"},
-        {333, -2816, -2688, "jardinera"},
-        {312, 1920, -2688, "palmera"},
-        {334, 3136, -3008, "jardinera"},
-        {335, 4032, -3008, "palmera"},
-        {331, -4032, -2112, "jardinera"},
-        {332, -2816, -1792, "palmera"},
-        {313, 2560, -1792, "jardinera"},
-        {336, 3712, -1792, "jardinera"},
-        {303, -4352, -896, "bandera"},
-        {303, -3712, -896, "bandera"},
-        {315, 2560, -896, "jardinera"},
-        {337, 4352, -896, "palmera"},
-        {314, -4352, 0, "palmera"},
-        {316, 1920, 0, "palmera"},
-        {338, 3712, 0, "jardinera"},
-        {330, -4352, 896, "palmera"},
-        {329, -3136, 576, "jardinera"},
-        {308, 1920, 896, "palmera"},
-        {340, 3136, 576, "jardinera"},
-        {339, 4032, 1216, "palmera"},
-        {328, -3456, 1792, "palmera"},
-        {324, -1664, 1792, "palmera"},
-        {323, -448, 2112, "jardinera"},
-        {322, 768, 1792, "palmera"},
-        {301, 1920, 1792, "bandera"},
-        {301, 2560, 1792, "bandera"},
-        {327, -2816, 2688, "jardinera"},
-        {325, -1024, 2688, "jardinera"},
-        {321, 768, 2688, "jardinera"},
-        {317, 2560, 2688, "jardinera"},
-        {326, -3456, 3584, "palmera"},
-        {302, -2240, 3264, "bandera"},
-        {302, -2240, 3904, "bandera"},
-        {311, -1344, 3904, "jardinera"},
-        {320, 128, 3584, "palmera"},
-        {319, 1344, 3904, "jardinera"},
-        {318, 2560, 3584, "palmera"},
-    }
+    local ANIMALES = {SPR_FL02, SPR_FL03, SPR_FL05, SPR_FL11, SPR_FL15,
+        SPR_FL06, SPR_FL13}
 
-    local tipos = {
-        palmera = {MT_FONO_PALMERA, 72, 192},
-        jardinera = {MT_FONO_JARDINERA, 48, 48},
-        bandera = {MT_FONO_ESTANTARTE, 48, 128}
+    -- Fila de seis animales: x, y del primero y paso entre ellos.
+    local tribunas = {
+        {-2500, -3890, 104, 0}, {-2500, -3278, 104, 0},   -- la salida
+        {-1604, -3890, 104, 0}, {-1604, -3278, 104, 0},   -- la meta
+        {1934, 1532, 0, 104},                             -- CP1
+        {-2500, 3890, 104, 0},                            -- CP2
+        {-4338, -1156, 0, 104}                            -- CP3
     }
+    local publico = {}
 
     addHook("MapLoad", function()
-
+        publico = {}
         if gamemap ~= 102 then return end
 
-        local total = 0
-
-        for _,datos in ipairs(elementos) do
-
-            local tag,x,y,tipo =
-                datos[1],datos[2],datos[3],datos[4]
-
-            local info = tipos[tipo]
-            -- ONFLOORZ apoya el objeto en el piso real, tambien en rampas.
-            local piso = ONFLOORZ
-
-            if piso ~= nil then
-
-                local objeto = P_SpawnMobj(
-                    x*FRACUNIT,
-                    y*FRACUNIT,
-                    piso,
-                    info[1]
-                )
-
-                if objeto ~= nil and objeto.valid then
-
-                    if objeto.subsector == nil
-                    or objeto.subsector.sector == nil
-                    or objeto.subsector.sector.tag ~= tag then
-
-                        P_RemoveMobj(objeto)
-
-                    else
-
-                        objeto.renderflags = RF_ABSOLUTEOFFSETS
-                        objeto.spritexoffset = info[2]*FRACUNIT
-                        objeto.spriteyoffset = info[3]*FRACUNIT
-
-                        objeto.scale = FRACUNIT
-                        objeto.tics = -1
-
-                        total = total + 1
-
-                    end
-
-                end
+        -- Ni arboles ni banderas frenan, empujan o danan al nino.
+        for objeto in mobjs.iterate() do
+            if objeto.player == nil then
+                objeto.flags = objeto.flags
+                    & ~(MF_SOLID|MF_PUSHABLE|MF_PAIN)
             end
         end
 
-        print("Parque FonoKids: " .. tostring(total)
-            .. "/" .. tostring(#elementos)
-            .. " decoraciones creadas.")
+        for i, fila in ipairs(tribunas) do
+            for j = 0, 5 do
+                local animal = P_SpawnMobj(
+                    (fila[1] + j*fila[3])*FRACUNIT,
+                    (fila[2] + j*fila[4])*FRACUNIT, 0, MT_FONO_ANIMAL)
 
+                animal.sprite = ANIMALES[(i*3 + j) % #ANIMALES + 1]
+                animal.scale = 2*FRACUNIT
+                table.insert(publico, animal)
+            end
+        end
+    end)
+
+    addHook("ThinkFrame", function()
+        if gamemap ~= 102 then return end
+
+        for i, animal in ipairs(publico) do
+            -- Cada uno salta a su ritmo y mira hacia el nino.
+            local salto = abs(sin((leveltime*9 + i*50)*ANG1))
+
+            P_MoveOrigin(animal, animal.x, animal.y, 28*salto)
+            animal.frame = salto > FRACUNIT/3 and 2 or A
+            if consoleplayer ~= nil and consoleplayer.mo ~= nil then
+                animal.angle = R_PointToAngle2(animal.x, animal.y,
+                    consoleplayer.mo.x, consoleplayer.mo.y)
+            end
+        end
     end)
 end
 -- === FIN DECORACION MAPA2 ===
@@ -6320,28 +6182,34 @@ do
         }
     }
 
-    -- Tipo, x, y, medio ancho y alto del dibujo, y escala.
+    -- El bosque: objetos de SRB2 a los dos lados: tipo, x, y.
+    -- Una sola clase de arbol y de flor, para no recargar la vista.
     local adornos = {
-        {MT_FONO_CAMPANA, 288, -288, 48, 128, 1},
-        {MT_FONO_TROFEO, 0, 1232, 48, 96, 2},
+        {MT_GFZTREE, 620, -1000}, {MT_GFZTREE, 640, -600},
+        {MT_GFZTREE, 640, -170}, {MT_BERRYBUSH, 420, -1160},
+        {MT_BUSH, 470, -780},
+        {MT_BSZTULIP_YELLOW, 180, -1220}, {MT_BSZTULIP_YELLOW, 180, -1100},
+        {MT_BSZTULIP_YELLOW, 180, -980}, {MT_BSZTULIP_YELLOW, 180, -860},
+        {MT_BSZTULIP_YELLOW, 520, -1010}, {MT_BSZTULIP_YELLOW, 560, -930},
+        {MT_BSZTULIP_YELLOW, 540, -610}, {MT_BSZTULIP_YELLOW, 580, -540},
+        {MT_BSZTULIP_YELLOW, 540, -200}, {MT_BSZTULIP_YELLOW, 580, -250},
 
-        {MT_FONO_ESTANTARTE, -240, 680, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 240, 680, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -240, 1232, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 240, 1232, 48, 128, 1},
-
-        {MT_FONO_JARDINERA, -330, 800, 48, 48, 1},
-        {MT_FONO_JARDINERA, 330, 800, 48, 48, 1},
-        {MT_FONO_JARDINERA, -330, 1024, 48, 48, 1},
-        {MT_FONO_JARDINERA, 330, 1024, 48, 48, 1},
-
-        {MT_FONO_PALMERA, -560, 760, 72, 192, 1},
-        {MT_FONO_PALMERA, 560, 760, 72, 192, 1},
-        {MT_FONO_PALMERA, -520, 1180, 72, 192, 1},
-        {MT_FONO_PALMERA, 520, 1180, 72, 192, 1},
-        {MT_FONO_PALMERA, -560, -112, 72, 192, 1},
-        {MT_FONO_PALMERA, 560, -112, 72, 192, 1}
+        {MT_GFZTREE, 600, 720}, {MT_GFZTREE, 640, 960},
+        {MT_GFZTREE, 600, 1220}, {MT_BERRYBUSH, 440, 860},
+        {MT_BUSH, 440, 1080},
+        {MT_BSZTULIP_YELLOW, 420, 700}, {MT_BSZTULIP_YELLOW, 470, 740},
+        {MT_BSZTULIP_YELLOW, 520, 980}, {MT_BSZTULIP_YELLOW, 560, 1060},
+        {MT_BSZTULIP_YELLOW, 500, 1180}, {MT_BSZTULIP_YELLOW, 440, 1210}
     }
+
+    -- El publico: animales de SRB2 en las dos orillas, y peces en el rio.
+    -- Mientras se trabaja estan quietos; saltan solo cuando hay un acierto.
+    local ANIMALES = {SPR_FL02, SPR_FL03, SPR_FL05, SPR_FL11, SPR_FL15}
+    local lugares = {
+        {210, -56}, {320, -56}, {430, -56}, {540, -56},
+        {230, 900}, {230, 1010}, {230, 1120}
+    }
+    local peces = {{300, 160}, {520, 300}, {260, 430}}
 
     local rio = {}
 
@@ -6399,7 +6267,7 @@ do
         local piedra = rio.piedras[numero]
         if piedra == nil then return end
 
-        piedra.floorpic = "FNPLANK"
+        piedra.floorpic = "WOODFLR4"
         rio.subiendo = numero
         S_StartSoundAtVolume(nil, sfx_splish, 200, player)
     end
@@ -6423,17 +6291,71 @@ do
     end
 
     local function crearAdornos()
-        for _, dato in ipairs(adornos) do
-            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
-                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+        local function animal(dibujo, x, y, pez)
+            local mo = P_SpawnMobj(x*FRACUNIT, y*FRACUNIT,
+                ONFLOORZ, MT_FONO_ANIMAL)
 
-            if objeto ~= nil and objeto.valid then
-                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
-                objeto.spritexoffset = dato[4]*FRACUNIT
-                objeto.spriteyoffset = dato[5]*FRACUNIT
-                objeto.scale = dato[6]*FRACUNIT
+            mo.sprite = dibujo
+            mo.scale = 2*FRACUNIT
+            table.insert(rio.publico, {mo = mo, x = x*FRACUNIT,
+                y = y*FRACUNIT, z = mo.z, pez = pez})
+        end
+
+        for lado = -1, 1, 2 do
+            for _, dato in ipairs(adornos) do
+                local objeto = P_SpawnMobj(lado*dato[2]*FRACUNIT,
+                    dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+                objeto.flags = objeto.flags & ~MF_SOLID
+            end
+
+            for i, lugar in ipairs(lugares) do
+                animal(ANIMALES[(i + lado + 1) % #ANIMALES + 1],
+                    lado*lugar[1], lugar[2])
+            end
+            for _, lugar in ipairs(peces) do
+                animal(SPR_FL08, lado*lugar[1], lugar[2], true)
             end
         end
+
+        local campana = P_SpawnMobj(CAMPANA_X, CAMPANA_Y,
+            ONFLOORZ, MT_FONO_CAMPANA)
+        campana.renderflags = campana.renderflags|RF_ABSOLUTEOFFSETS
+        campana.spritexoffset = 48*FRACUNIT
+        campana.spriteyoffset = 128*FRACUNIT
+
+        -- El premio: un anillo gigante detras del podio.
+        rio.premio = P_SpawnMobj(0, 1240*FRACUNIT, 40*FRACUNIT,
+            MT_FONO_ANIMAL)
+        rio.premio.sprite = SPR_RING
+        rio.premio.scale = 4*FRACUNIT
+    end
+
+    local function moverPublico(player)
+        local fiesta = rio.fase == "puente" or rio.fase == "terminado"
+            or rio.fase == "respuesta" and rio.correcto == true
+
+        for i, animal in ipairs(rio.publico) do
+            local salto = 0
+
+            if fiesta then
+                salto = abs(sin((leveltime*9 + i*50)*ANG1))
+            end
+
+            -- Los peces solo se asoman para celebrar.
+            local alto = animal.pez and 90*salto - 40*FRACUNIT or 28*salto
+
+            P_MoveOrigin(animal.mo, animal.x, animal.y, animal.z + alto)
+            animal.mo.frame = salto > FRACUNIT/3 and 2 or A
+            animal.mo.angle = R_PointToAngle2(animal.x, animal.y,
+                player.mo.x, player.mo.y)
+            if animal.pez and not fiesta then
+                animal.mo.flags2 = animal.mo.flags2|MF2_DONTDRAW
+            else
+                animal.mo.flags2 = animal.mo.flags2 & ~MF2_DONTDRAW
+            end
+        end
+
+        rio.premio.frame = leveltime/2 % 24|FF_FULLBRIGHT
     end
 
     -- Un estallido de 16 chispas del mismo color sobre la plaza.
@@ -6473,7 +6395,7 @@ do
     addHook("MapLoad", function()
         rio = {golpes = 0, arriba = false, saltando = false,
             enCampana = false, fase = "inactivo",
-            piedras = {}, barrera = {}}
+            piedras = {}, barrera = {}, publico = {}}
 
         if gamemap ~= MAPA then return end
 
@@ -6581,7 +6503,10 @@ do
     end
 
     addHook("ThinkFrame", function()
-        if gamemap ~= MAPA or rio.fase == "inactivo" then return end
+        if gamemap ~= MAPA or rio.publico == nil
+        or rio.fase == "inactivo" then
+            return
+        end
 
         local player = consoleplayer
         if player == nil or player.mo == nil
@@ -6591,6 +6516,7 @@ do
 
         contarSaltos(player, player.mo)
         moverPiedra()
+        moverPublico(player)
 
         if rio.fase == "respuesta" then
             avanzarRespuesta(player)
@@ -6676,8 +6602,7 @@ do
                 V_YELLOWMAP, "thin-center")
 
             v.drawFill(45, 113, 230, 22, 31)
-            v.drawString(160, 120, fonoIsla.viaje
-                and "2 - VOLVER A LA ISLA" or "2 - VOLVER AL INICIO",
+            v.drawString(160, 120, "2 - VOLVER A LA ISLA",
                 0, "thin-center")
             return
         end
@@ -6847,6 +6772,35 @@ do
         flags = MF_NOGRAVITY|MF_NOBLOCKMAP|MF_NOTHINK
     }
 
+    -- La plaza: bancas, faroles y el chorro de la fuente.
+    freeslot("SPR_FBCO", "S_FONO_BANCA", "MT_FONO_BANCA",
+        "SPR_FFAR", "S_FONO_FAROL", "MT_FONO_FAROL",
+        "SPR_FFUE", "S_FONO_CHORRO", "MT_FONO_CHORRO")
+
+    for tipo, dato in pairs({
+        [MT_FONO_BANCA] = {S_FONO_BANCA, SPR_FBCO},
+        [MT_FONO_FAROL] = {S_FONO_FAROL, SPR_FFAR},
+        [MT_FONO_CHORRO] = {S_FONO_CHORRO, SPR_FFUE}
+    }) do
+        states[dato[1]] = {
+            sprite = dato[2],
+            frame = A|FF_FULLBRIGHT,
+            tics = -1,
+            nextstate = dato[1]
+        }
+        mobjinfo[tipo] = {
+            spawnstate = dato[1],
+            radius = 16*FRACUNIT,
+            height = 48*FRACUNIT,
+            flags = MF_NOGRAVITY
+        }
+    end
+
+    -- El agua se mueve: cuatro cuadros, uno cada 4 tics.
+    states[S_FONO_CHORRO].frame = A|FF_FULLBRIGHT|FF_ANIMATE
+    states[S_FONO_CHORRO].var1 = 3
+    states[S_FONO_CHORRO].var2 = 4
+
     local ESPERA = TICRATE               -- un segundo quieto en el portal
 
     -- tag: piso del portal en Tools/generar_mapa_isla.py.
@@ -6873,69 +6827,97 @@ do
             x = -2304, y = 320*i - 128, angulo = 0})
     end
 
-    -- Tipo, x, y, desfase x, desfase y, escala.
+    -- Tipo, x, y, escala y, solo en los dibujos propios, sus desfases.
+    -- Todo lo demas viene en SRB2: son los objetos de Zone Builder.
     local adornos = {
-        {MT_FONO_CAMPANA, 2944, 896, 48, 128, 2},
-        {MT_FONO_PALMERA, 2944, 1664, 72, 192, 1},
-        {MT_FONO_JARDINERA, 2304, 992, 48, 48, 1},
-        {MT_FONO_JARDINERA, 2304, 1568, 48, 48, 1},
-        {MT_FONO_ESTANTARTE, 384, 704, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 448, 128, 48, 128, 1},
-        {MT_FONO_JARDINERA, -320, 640, 48, 48, 1},
-        {MT_FONO_JARDINERA, 416, -192, 48, 48, 1},
-        {MT_FONO_PALMERA, -704, 320, 72, 192, 1},
-        {MT_FONO_PALMERA, -416, -224, 72, 192, 1},
-        {MT_FONO_PALMERA, 224, -448, 72, 192, 1},
-        {MT_FONO_PALMERA, -224, -448, 72, 192, 1},
-        {MT_FONO_JARDINERA, 608, 1056, 48, 48, 1},
-        {MT_FONO_JARDINERA, 1056, 608, 48, 48, 1},
-        {MT_FONO_PALMERA, 1728, 1664, 72, 192, 1},
-        {MT_FONO_PALMERA, 1728, 896, 72, 192, 1},
-        {MT_FONO_PALMERA, -2560, -2176, 72, 192, 1},
-        {MT_FONO_PALMERA, -3456, -1024, 72, 192, 1},
-        {MT_FONO_PALMERA, -3456, 1152, 72, 192, 1},
-        {MT_FONO_PALMERA, -1472, 2816, 72, 192, 1},
-        {MT_FONO_PALMERA, 1472, 2816, 72, 192, 1},
-        {MT_FONO_PALMERA, 3456, -1152, 72, 192, 1},
-        {MT_FONO_PALMERA, 1088, -2944, 72, 192, 1},
-        {MT_FONO_PALMERA, -1088, -2944, 72, 192, 1},
-        {MT_FONO_TROFEO, -384, -2752, 48, 96, 2},
-        {MT_FONO_ESTANTARTE, 384, -2752, 48, 128, 2},
-        {MT_FONO_ESTANTARTE, 256, -2304, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -256, -2304, 48, 128, 1},
-        {MT_FONO_JARDINERA, 256, -1984, 48, 48, 1},
-        {MT_FONO_JARDINERA, -256, -1984, 48, 48, 1},
-        {MT_FONO_PALMERA, 704, -1408, 72, 192, 1},
-        {MT_FONO_PALMERA, 64, -1408, 72, 192, 1},
-        {MT_FONO_CARPA, -2944, -512, 64, 128, 3},
-        {MT_FONO_CARPA, -2944, -1536, 64, 128, 3},
-        {MT_FONO_CARPA, -2368, -640, 64, 128, 2},
-        {MT_FONO_CARPA, -2368, -1408, 64, 128, 2},
-        {MT_FONO_JARDINERA, -1984, -704, 48, 48, 1},
-        {MT_FONO_JARDINERA, -1984, -1344, 48, 48, 1},
-        {MT_FONO_ARBOL, -3200, 832, 64, 128, 6},
-        {MT_FONO_ARBOL, -2944, 0, 64, 128, 3},
-        {MT_FONO_ARBOL, -2944, 1664, 64, 128, 3},
-        {MT_FONO_ARBOL, -2368, -128, 64, 128, 2},
-        {MT_FONO_ARBOL, -2368, 1792, 64, 128, 2},
-        {MT_FONO_ARBOL, -2048, 320, 64, 128, 2},
-        {MT_FONO_ARBOL, -2048, 1344, 64, 128, 2},
-        {MT_FONO_ARBOL, -1856, 512, 64, 128, 3},
-        {MT_FONO_ARBOL, -1856, 1152, 64, 128, 3},
-        {MT_FONO_ARBOL, -1536, 1216, 64, 128, 2},
-        {MT_FONO_ARBOL, -1536, 448, 64, 128, 2},
-        {MT_FONO_ARBOL, -1216, 1152, 64, 128, 3},
-        {MT_FONO_ARBOL, -1088, 320, 64, 128, 2},
-        {MT_FONO_ESTANTARTE, -448, 1984, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, 208, 2368, 48, 128, 1},
-        {MT_FONO_ESTANTARTE, -448, 2624, 48, 128, 1},
-        {MT_FONO_JARDINERA, -320, 960, 48, 48, 1},
-        {MT_FONO_JARDINERA, 640, 1088, 48, 48, 1},
-        {MT_FONO_ARBOL, 768, 1920, 64, 128, 3},
-        {MT_FONO_ARBOL, 704, 2624, 64, 128, 2},
-        {MT_FONO_ARBOL, -704, 1536, 64, 128, 3},
-        {MT_FONO_ARBOL, -512, 1216, 64, 128, 2},
-        {MT_FONO_ARBOL, -896, 2560, 64, 128, 2}
+        {MT_FONO_CAMPANA, 2944, 896, 2, 48, 128},
+        {MT_PALMTREE_TOP, 2944, 1664, 1},
+        {MT_BERRYBUSH, 2304, 992, 1},
+        {MT_BLUEBERRYBUSH, 2304, 1568, 1},
+        {MT_BSZTALLFLOWER_CYAN, 384, 704, 1},
+        {MT_BSZTALLFLOWER_CYAN, 448, 128, 1},
+        {MT_BERRYBUSH, -320, 640, 1},
+        {MT_BLUEBERRYBUSH, 416, -192, 1},
+        {MT_PALMTREE_TOP, -896, 576, 1},
+        {MT_PALMTREE_TOP, -416, -224, 1},
+        {MT_PALMTREE_TOP, 224, -448, 1},
+        {MT_PALMTREE_TOP, -224, -448, 1},
+        {MT_BERRYBUSH, 608, 1056, 1},
+        {MT_BLUEBERRYBUSH, 1056, 608, 1},
+        {MT_PALMTREE_TOP, 1728, 1664, 1},
+        {MT_PALMTREE_TOP, 1728, 896, 1},
+        {MT_PALMTREE_TOP, -2560, -2176, 1},
+        {MT_PALMTREE_TOP, -3456, -1024, 1},
+        {MT_PALMTREE_TOP, -3456, 1152, 1},
+        {MT_PALMTREE_TOP, -1472, 2816, 1},
+        {MT_PALMTREE_TOP, 1472, 2816, 1},
+        {MT_PALMTREE_TOP, 3456, -1152, 1},
+        {MT_PALMTREE_TOP, 1088, -2944, 1},
+        {MT_PALMTREE_TOP, -1088, -2944, 1},
+        {MT_FONO_TROFEO, -384, -2752, 2, 48, 96},
+        {MT_BSZTALLFLOWER_YELLOW, 384, -2752, 1},
+        {MT_BSZTALLFLOWER_YELLOW, 256, -2304, 1},
+        {MT_BSZTALLFLOWER_YELLOW, -256, -2304, 1},
+        {MT_BERRYBUSH, 256, -1984, 1},
+        {MT_BLUEBERRYBUSH, -256, -1984, 1},
+        {MT_PALMTREE_TOP, 704, -1408, 1},
+        {MT_PALMTREE_TOP, 64, -1408, 1},
+        {MT_FONO_CARPA, -2944, -512, 3, 64, 128},
+        {MT_FONO_CARPA, -2944, -1536, 3, 64, 128},
+        {MT_FONO_CARPA, -2368, -640, 2, 64, 128},
+        {MT_FONO_CARPA, -2368, -1408, 2, 64, 128},
+        {MT_BERRYBUSH, -1984, -704, 1},
+        {MT_BLUEBERRYBUSH, -1984, -1344, 1},
+        {MT_GFZTREE, -3200, 832, 3},
+        {MT_GFZCHERRYTREE, -2944, 0, 1},
+        {MT_GFZBERRYTREE, -2944, 1664, 1},
+        {MT_GFZTREE, -2368, -128, 1},
+        {MT_GFZCHERRYTREE, -2368, 1792, 1},
+        {MT_GFZBERRYTREE, -2048, 320, 1},
+        {MT_GFZTREE, -2048, 1344, 1},
+        {MT_GFZCHERRYTREE, -1856, 512, 1},
+        {MT_GFZBERRYTREE, -1856, 1152, 1},
+        {MT_GFZTREE, -1536, 1216, 1},
+        {MT_GFZCHERRYTREE, -1536, 448, 1},
+        {MT_GFZBERRYTREE, -1216, 1152, 1},
+        {MT_GFZTREE, -1088, 320, 1},
+        {MT_BSZTALLFLOWER_RED, -448, 1984, 1},
+        {MT_BSZTALLFLOWER_RED, 208, 2368, 1},
+        {MT_BSZTALLFLOWER_RED, -448, 2624, 1},
+        {MT_BERRYBUSH, -320, 960, 1},
+        {MT_BLUEBERRYBUSH, 640, 1088, 1},
+        {MT_GFZCHERRYTREE, 768, 1920, 1},
+        {MT_GFZBERRYTREE, 704, 2624, 1},
+        {MT_GFZTREE, -704, 1536, 1},
+        {MT_GFZCHERRYTREE, -512, 1216, 1},
+        {MT_GFZBERRYTREE, -896, 2560, 1},
+        {MT_FONO_BANCA, 400, -16, 1, 48, 48},
+        {MT_FONO_BANCA, 304, -304, 1, 48, 48},
+        {MT_FONO_BANCA, -304, -304, 1, 48, 48},
+        {MT_LAMPPOST1, -448, 192, 1},
+        {MT_LAMPPOST1, -192, 448, 1},
+        {MT_LAMPPOST1, 192, 448, 1},
+        {MT_LAMPPOST1, 448, 192, 1},
+        {MT_LAMPPOST1, -448, -192, 1},
+        {MT_GFZTREE, 1088, 96, 1},
+        {MT_GFZCHERRYTREE, 832, -832, 1},
+        {MT_GFZBERRYTREE, -832, -832, 1},
+        {MT_GFZCHERRYTREE, 1408, -256, 1},
+        {MT_GFZTREE, 1792, -640, 1},
+        {MT_GFZBERRYTREE, 1536, -1216, 1},
+        {MT_GFZCHERRYTREE, 2048, -1536, 1},
+        {MT_GFZTREE, 1088, -1920, 1},
+        {MT_GFZBERRYTREE, 2304, -384, 1},
+        {MT_GFZCHERRYTREE, -1152, -1408, 1},
+        {MT_GFZTREE, -1536, -1856, 1},
+        {MT_GFZBERRYTREE, -832, -2048, 1},
+        {MT_GFZCHERRYTREE, -2048, -1984, 1},
+        {MT_GFZTREE, 1664, 2176, 1},
+        {MT_GFZCHERRYTREE, 1152, 2432, 1},
+        {MT_GFZBERRYTREE, 1984, 1920, 1},
+        {MT_GFZCHERRYTREE, -1664, 2432, 1},
+        {MT_GFZTREE, 3264, 64, 1},
+        {MT_GFZCHERRYTREE, 1856, 384, 1}
     }
 
     -- Filas de anillos: x, y del primero; x, y del ultimo; cantidad.
@@ -6950,6 +6932,11 @@ do
         {-960, 2176, -576, 2176, 4},
         {0, 1792, 0, 896, 8}
     }
+
+    local flores = {MT_GFZFLOWER1, MT_GFZFLOWER3, MT_BSZCLOVER,
+        MT_GFZFLOWER1, MT_BSZTULIP_YELLOW, MT_BSZSHRUB, MT_GFZFLOWER2}
+    local tulipanes = {MT_BSZTULIP_RED, MT_BSZTULIP_YELLOW,
+        MT_BSZCLUSTER_CYAN, MT_BSZTULIP_PURPLE, MT_BSZTULIP_ORANGE}
 
     local function sembrar()
         for _, fila in ipairs(anillos) do
@@ -6970,13 +6957,22 @@ do
                 local y = (j*320 + n*13 % 200 - 100)*FRACUNIT
                 local sector = R_PointInSubsector(x, y).sector
 
-                if sector.tag == 500 and sector.floorpic == "FNGRASS" then
-                    local planta = P_SpawnMobj(x, y, ONFLOORZ, MT_FONO_PLANTA)
+                if sector.tag == 500 and sector.floorpic == "GFZFLR02" then
+                    P_SpawnMobj(x, y, ONFLOORZ, flores[n % #flores + 1])
+                end
+            end
+        end
+    end
 
-                    planta.frame = (n % 7 == 0 and 3 or n % 3)|FF_FULLBRIGHT
-                    planta.renderflags = planta.renderflags|RF_ABSOLUTEOFFSETS
-                    planta.spritexoffset = 24*FRACUNIT
-                    planta.spriteyoffset = 48*FRACUNIT
+    -- Flores en fila sobre los canteros que rodean la plaza.
+    local function florecer()
+        for i = -9, 8 do
+            for j = -9, 8 do
+                local x, y = (i*64 + 32)*FRACUNIT, (j*64 + 32)*FRACUNIT
+
+                if R_PointInSubsector(x, y).sector.tag == 514 then
+                    P_SpawnMobj(x, y, ONFLOORZ,
+                        tulipanes[abs(i + j) % #tulipanes + 1])
                 end
             end
         end
@@ -7014,24 +7010,34 @@ do
         isla = {espera = 0}
 
         -- Desde el portal, la aventura parte sola y sin mostrar el menu.
-        -- Por cualquier otro camino, en el menu termina el viaje.
+        -- Por cualquier otro camino, sale el menu del adulto.
         if gamemap == fonoFlujoSesion.mapaEducativo then
             if fonoIsla.directo == true then
                 fonoBienvenidaIniciada = true
                 isla.partir = true
             else
-                fonoIsla.viaje = false
                 fonoIsla.origen = nil
                 fonoIsla.puerta = nil
             end
         end
         fonoIsla.directo = false
 
+        -- En la isla nada apura: sin puntaje, reloj ni vidas. El reloj de
+        -- los demas mapas lo devuelve el bloque de MAPA2.
+        for _, dato in ipairs({"score", "lives"}) do
+            if gamemap == fonoIsla.mapa then
+                hud.disable(dato)
+            else
+                hud.enable(dato)
+            end
+        end
+
         if gamemap ~= fonoIsla.mapa then return end
 
+        hud.disable("time")
         isla.llegada = portalDeRegreso()
         sembrar()
-        fonoIsla.viaje = false
+        florecer()
         fonoIsla.origen = nil
 
         -- Dibujos al fondo de cada puerta del Bosque: se ven por el arco.
@@ -7058,14 +7064,24 @@ do
         end
 
         for _, dato in ipairs(adornos) do
-            local objeto = P_SpawnMobj(dato[2]*FRACUNIT,
-                dato[3]*FRACUNIT, ONFLOORZ, dato[1])
+            local x, y, z = dato[2]*FRACUNIT, dato[3]*FRACUNIT, ONFLOORZ
+
+            -- La palmera nace en la copa y el juego le dibuja el tronco.
+            if dato[1] == MT_PALMTREE_TOP then
+                z = P_FloorzAtPos(x, y, 2000*FRACUNIT, 0) + 160*FRACUNIT
+            end
+
+            local objeto = P_SpawnMobj(x, y, z, dato[1])
 
             if objeto ~= nil and objeto.valid then
-                objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
-                objeto.spritexoffset = dato[4]*FRACUNIT
-                objeto.spriteyoffset = dato[5]*FRACUNIT
-                objeto.scale = dato[6]*FRACUNIT
+                -- Nada frena al nino, ni los arboles del juego.
+                objeto.flags = objeto.flags & ~MF_SOLID
+                objeto.scale = dato[4]*FRACUNIT
+                if dato[5] ~= nil then
+                    objeto.renderflags = objeto.renderflags|RF_ABSOLUTEOFFSETS
+                    objeto.spritexoffset = dato[5]*FRACUNIT
+                    objeto.spriteyoffset = dato[6]*FRACUNIT
+                end
             end
         end
     end)
@@ -7101,7 +7117,16 @@ do
         if isla.llegada ~= nil then ubicar(player) end
         if isla.saliendo == true then return end
 
-        local portal = portalDe("tag", player.mo.subsector.sector.tag)
+        -- Chapuzon al entrar a la fuente.
+        local tag = player.mo.subsector.sector.tag
+        local mojado = tag == 511 and P_IsObjectOnGround(player.mo)
+        if mojado and not isla.mojado then
+            S_StartSound(player.mo, sfx_splish)
+            P_SpawnMobj(player.mo.x, player.mo.y, player.mo.z, MT_SPLISH)
+        end
+        isla.mojado = mojado
+
+        local portal = portalDe("tag", tag)
 
         -- Pasar corriendo no cuenta: hay que quedarse un segundo.
         if portal == nil or not P_IsObjectOnGround(player.mo) then
@@ -7119,7 +7144,6 @@ do
         if isla.espera < ESPERA then return end
 
         isla.saliendo = true
-        fonoIsla.viaje = true
         fonoIsla.origen = portal.gamemap
         fonoIsla.directo = portal.gamemap == fonoFlujoSesion.mapaEducativo
         fonoIsla.puerta = portal
@@ -7160,3 +7184,473 @@ do
     end)
 end
 -- === FIN ISLA FONOKIDS ===
+
+-- === VIDA DE LA ISLA ===
+-- Los animales de SRB2 (los "flickies" de Zone Builder) y mariposas.
+-- Pasean cerca de su casa y arrancan si el nino se acerca. No chocan,
+-- no se atrapan y no danan. Tambien estan las gotas de la fuente.
+do
+    freeslot("S_FONO_ANIMAL", "MT_FONO_ANIMAL", "SPR_FMAR",
+        "S_FONO_GOTA", "MT_FONO_GOTA")
+
+    states[S_FONO_GOTA] = {
+        sprite = SPR_DRIP,
+        frame = D|FF_FULLBRIGHT,
+        tics = 44,
+        nextstate = S_NULL
+    }
+
+    mobjinfo[MT_FONO_GOTA] = {
+        spawnstate = S_FONO_GOTA,
+        radius = 4*FRACUNIT,
+        height = 8*FRACUNIT,
+        flags = MF_NOBLOCKMAP|MF_NOCLIP
+    }
+
+    states[S_FONO_ANIMAL] = {
+        sprite = SPR_FL01,
+        frame = A,
+        tics = -1,
+        nextstate = S_FONO_ANIMAL
+    }
+
+    mobjinfo[MT_FONO_ANIMAL] = {
+        spawnstate = S_FONO_ANIMAL,
+        radius = 8*FRACUNIT,
+        height = 24*FRACUNIT,
+        flags = MF_NOGRAVITY|MF_NOBLOCKMAP|MF_NOCLIP|MF_NOCLIPHEIGHT
+    }
+
+    -- Centro del revoloteo de cada mariposa: x, y.
+    local flores = {
+        {544, 64}, {480, -304}, {288, -480}, {-288, -480}, {-480, -304},
+        {736, 288}, {-640, 672}, {640, -480}, {-640, -480}, {-704, 384},
+        {1600, 1024}, {-1536, 608}
+    }
+
+    -- Las aves van de un sitio a otro: la fuente, los techos y el pasto.
+    local AVES = {SPR_FL01, SPR_FL14, SPR_FL16}
+    local sitios = {
+        {-80, 152}, {896, 64}, {-640, -704}, {224, -800}, {-896, 384},
+        {704, 352}, {-1216, -224}, {1024, 480}, {-416, -960}, {640, -704},
+        {80, 152}, {1152, -512}, {-1344, 1216}, {-672, 1024}, {704, 1408},
+        {1536, 768}, {-1408, -1152}, {800, -1600}, {-512, -1664},
+        {1856, 1600}, {-1792, 352}, {-256, 2240}
+    }
+
+    -- Los demas viven en el pasto: conejo, pollito, chanchito, vaca y gato.
+    local casas = {
+        {SPR_FL02, 736, -320}, {SPR_FL15, -736, -416},
+        {SPR_FL11, 1216, -768}, {SPR_FL05, -1088, -960},
+        {SPR_FL03, 1120, 256}, {SPR_FL03, 1216, 192},
+        {SPR_FL02, -1152, 1376}, {SPR_FL11, 1792, 192},
+        {SPR_FL05, 704, -2048}, {SPR_FL15, 1408, 1856},
+        {SPR_FL02, -704, -2240}, {SPR_FL11, -1728, -1504}
+    }
+    local PAJAROS, SUSTO, LEJOS = 9, 176*FRACUNIT, 640*FRACUNIT
+
+    local mariposas, animales = {}, {}
+
+    local function suelo(x, y)
+        return P_FloorzAtPos(x, y, 2000*FRACUNIT, 0)
+    end
+
+    local function lejania(x, y, otro)
+        return P_AproxDistance(otro.x - x, otro.y - y)
+    end
+
+    local function crear(dibujo, x, y, z)
+        local animal = P_SpawnMobj(x, y, z, MT_FONO_ANIMAL)
+        animal.sprite = dibujo
+        return animal
+    end
+
+    addHook("MapLoad", function()
+        mariposas, animales = {}, {}
+        if gamemap ~= fonoIsla.mapa then return end
+
+        for i, flor in ipairs(flores) do
+            local x, y = flor[1]*FRACUNIT, flor[2]*FRACUNIT
+            local m = {x = x, y = y, z = suelo(x, y) + 56*FRACUNIT, alza = 0}
+
+            m.mo = crear(SPR_FMAR, x, y, m.z)
+            m.mo.renderflags = m.mo.renderflags|RF_ABSOLUTEOFFSETS
+            m.mo.spritexoffset = 16*FRACUNIT
+            m.mo.spriteyoffset = 16*FRACUNIT
+            mariposas[i] = m
+        end
+
+        for i = 1, PAJAROS + #casas do
+            local casa = casas[i - PAJAROS]
+            local lugar = casa and {casa[2], casa[3]} or sitios[i]
+            local x, y = lugar[1]*FRACUNIT, lugar[2]*FRACUNIT
+            local z = suelo(x, y)
+
+            animales[i] = {x = x, y = y, z = z, casa = casa,
+                sitio = casa == nil and i or nil,
+                mo = crear(casa and casa[1] or AVES[i % #AVES + 1], x, y, z)}
+            animales[i].mo.scale = 2*FRACUNIT   -- que se vean de lejos
+        end
+    end)
+
+    local function revolotear(m, i, nino)
+        local giro = leveltime*2*ANG1 + i*ANGLE_45
+
+        -- Si el nino pasa cerca, sube un poco y despues vuelve a bajar.
+        if lejania(m.x, m.y, nino) < 192*FRACUNIT then
+            m.alza = min(m.alza + 3, 56)
+        else
+            m.alza = max(m.alza - 1, 0)
+        end
+
+        m.mo.frame = 2*(i % 3) + leveltime/4 % 2|FF_FULLBRIGHT
+        P_MoveOrigin(m.mo, m.x + 64*cos(giro), m.y + 40*sin(2*giro),
+            m.z + m.alza*FRACUNIT + 10*sin(5*giro))
+    end
+
+    -- Dos gotas por lado: suben desde la columna y caen a la pileta.
+    local function salpicar()
+        for i = 0, 1 do
+            local gota = P_SpawnMobj(0, 0, 108*FRACUNIT, MT_FONO_GOTA)
+            local giro = leveltime*13*ANG2 + i*ANGLE_180
+            local fuerza = 1 + leveltime/2 % 3
+
+            gota.scale = 2*FRACUNIT
+            gota.momx = fuerza*cos(giro)
+            gota.momy = fuerza*sin(giro)
+            gota.momz = (10 - fuerza)*FRACUNIT
+        end
+    end
+
+    -- El sitio libre mas comodo: cerca del ave y lejos del nino.
+    local function sitioLibre(ave, nino)
+        local mejor, menos = nil, 0
+
+        for i, sitio in ipairs(sitios) do
+            local x, y = sitio[1]*FRACUNIT, sitio[2]*FRACUNIT
+            local libre = lejania(x, y, nino) > LEJOS
+
+            for _, otro in ipairs(animales) do
+                if otro.sitio == i then libre = false end
+            end
+
+            local costo = lejania(x, y, ave) - lejania(x, y, nino)/2
+            if libre and (mejor == nil or costo < menos) then
+                mejor, menos = i, costo
+            end
+        end
+        return mejor
+    end
+
+    -- Un punto de pasto en esa direccion; prueba hacia los lados.
+    local function pasto(animal, rumbo, largo)
+        for _, giro in ipairs({0, ANGLE_45, -ANGLE_45, ANGLE_90,
+            -ANGLE_90, ANGLE_180}) do
+            local libre = true
+
+            -- Todo el trayecto va por el pasto, no solo la llegada.
+            for paso = 1, 8 do
+                local x = animal.x + largo*paso/8*cos(rumbo + giro)
+                local y = animal.y + largo*paso/8*sin(rumbo + giro)
+
+                if R_PointInSubsector(x, y).sector.tag ~= 500 then
+                    libre = false
+                end
+            end
+            if libre then
+                return animal.x + largo*cos(rumbo + giro),
+                    animal.y + largo*sin(rumbo + giro)
+            end
+        end
+        return nil
+    end
+
+    -- Prepara el viaje; "susto" dice si arranca o solo pasea.
+    local function partir(animal, i, nino, susto)
+        local x, y, total, alto
+
+        if animal.casa == nil then
+            local sitio = sitioLibre(animal, nino)
+            if sitio == nil then return end
+
+            animal.sitio = sitio
+            x, y = sitios[sitio][1]*FRACUNIT, sitios[sitio][2]*FRACUNIT
+            alto = lejania(x, y, animal)/FRACUNIT
+            total, alto = 40 + alto/20, 160 + alto/10
+        elseif susto then
+            x, y = pasto(animal,
+                R_PointToAngle2(nino.x, nino.y, animal.x, animal.y), 320)
+            total = 36
+        else
+            -- De paseo da una vuelta corta, o vuelve si quedo lejos.
+            local cx, cy = animal.casa[2]*FRACUNIT, animal.casa[3]*FRACUNIT
+            local rumbo = (leveltime + i*77)*ANG2
+
+            if lejania(cx, cy, animal) > 256*FRACUNIT then
+                rumbo = R_PointToAngle2(animal.x, animal.y, cx, cy)
+            end
+            x, y = pasto(animal, rumbo, 128)
+            total = 48
+        end
+
+        if x == nil then return end
+        animal.viaje = {x = x, y = y, z = suelo(x, y), tic = 0,
+            total = total, alto = alto}
+        animal.mo.angle = R_PointToAngle2(animal.x, animal.y, x, y)
+    end
+
+    local function avanzar(animal)
+        local v = animal.viaje
+        v.tic = v.tic + 1
+
+        local parte = v.tic*FRACUNIT/v.total
+        local x = animal.x + FixedMul(v.x - animal.x, parte)
+        local y = animal.y + FixedMul(v.y - animal.y, parte)
+        local z
+
+        if v.alto ~= nil then                       -- vuela
+            z = animal.z + FixedMul(v.z - animal.z, parte)
+                + 4*v.alto*FixedMul(parte, FRACUNIT - parte)
+        else                                        -- va a saltitos
+            z = suelo(x, y) + 14*abs(sin(v.tic*ANG1*15))
+        end
+
+        if v.tic >= v.total then
+            x, y, z = v.x, v.y, v.z
+            animal.x, animal.y, animal.z, animal.viaje = x, y, z, nil
+        end
+        P_MoveOrigin(animal.mo, x, y, z)
+    end
+
+    addHook("ThinkFrame", function()
+        local player = consoleplayer
+        if gamemap ~= fonoIsla.mapa or player == nil
+        or player.mo == nil or player.mo.valid ~= true then
+            return
+        end
+
+        if leveltime % 2 == 0 then salpicar() end
+
+        for i, mariposa in ipairs(mariposas) do
+            revolotear(mariposa, i, player.mo)
+        end
+
+        for i, animal in ipairs(animales) do
+            if animal.viaje == nil then
+                local cerca = lejania(animal.x, animal.y, player.mo) < SUSTO
+
+                -- Las aves pasean de a una; los demas, mas seguido.
+                local pausa = animal.casa and 160 or #animales*70
+                if cerca or (leveltime + i*70) % pausa == 0 then
+                    partir(animal, i, player.mo, cerca)
+                end
+            end
+
+            -- Quieto muestra el primer cuadro; en viaje, los otros tres.
+            if animal.viaje ~= nil then
+                avanzar(animal)
+                animal.mo.frame = 1 + leveltime/3 % 3
+            else
+                animal.mo.frame = A
+            end
+        end
+    end)
+end
+-- === FIN VIDA DE LA ISLA ===
+
+-- === JUNIO SONIC ===
+-- Del mod Junio Sonic 1.3 (Open Assets) quedan el Peelout (Lach) y el
+-- Dash Mode (Wolfy, Iceman404 y MotdSpork). El segundo salto es el thok
+-- normal de SRB2: los ninos saltan muchas veces seguidas y no deben
+-- quedar flotando.
+do
+    freeslot("sfx_plchrg", "sfx_plrles")
+    sfxinfo[sfx_plchrg].caption = "Peelout"
+    sfxinfo[sfx_plrles].caption = "Peelout"
+
+    -- Cada una se prende y apaga jugando: fonojunio peelout
+    local usa = {peelout = true, dash = true}
+
+    local SKIN = "fonojunio"
+    -- Aventura, Detectives y Rio: ahi se toca con calma, sin turbo.
+    local SIN_TURBO = {[100] = true, [101] = true, [103] = true}
+    -- El original llega a 80. Aqui 60, lo mismo que ya corria el thok.
+    local TOPE = 60*FRACUNIT
+    local RACHA = 3*TICRATE              -- corriendo rapido, enciende el Dash
+
+    -- El motor guarda la velocidad de un mapa a otro: hay que devolverla.
+    local function normal(player)
+        player.normalspeed = skins[SKIN].normalspeed
+        player.jumpfactor = skins[SKIN].jumpfactor
+        player.charflags = player.charflags & ~SF_RUNONWATER
+    end
+
+    local function puede(player)
+        return player.mo ~= nil and player.mo.valid
+            and player.mo.skin == SKIN and not SIN_TURBO[gamemap]
+            and player.playerstate == PST_LIVE
+            and player.powers[pw_carry] == 0
+            and not player.exiting and not P_PlayerInPain(player)
+    end
+
+    local function polvo(player, fuerza)
+        local mo = player.mo
+
+        for i = 0, leveltime % 3 do
+            local grano = P_SpawnMobjFromMobj(mo, 0, 0, 0, MT_SPINDUST)
+
+            grano.scale = 2*mo.scale/3
+            P_SetObjectMomZ(grano, fuerza/50 + P_RandomKey(4)*FRACUNIT, false)
+            P_InstaThrust(grano,
+                player.drawangle + P_RandomRange(-30, 30)*ANG1,
+                -(fuerza/12 + P_RandomRange(1, 8)*FRACUNIT))
+        end
+    end
+
+    -- Quieto y con el boton de giro: carga el Peelout, no el Spindash.
+    addHook("SpinSpecial", function(player)
+        if not puede(player) or not usa.peelout then return end
+
+        local mo = player.mo
+        local cuesta = mo.standingslope
+
+        if (player.pflags & (PF_SPINDOWN|PF_SPINNING|PF_SLIDING
+            |PF_FULLSTASIS)) ~= 0
+        or player.speed >= 5*mo.scale or mo.momz ~= 0
+        or not P_IsObjectOnGround(mo)
+        or cuesta ~= nil and abs(cuesta.zdelta) >= FRACUNIT/2 then
+            return
+        end
+
+        mo.momx, mo.momy = player.cmomx, player.cmomy
+        player.junio_carga = player.mindash
+        S_StartSound(mo, sfx_plchrg)
+        return true
+    end)
+
+    local function peelout(player)
+        local mo = player.mo
+        local carga = player.junio_carga
+
+        if (player.pflags & (PF_SPINNING|PF_SLIDING|PF_FULLSTASIS)) ~= 0
+        or not P_IsObjectOnGround(mo) then
+            player.junio_carga = nil
+            return
+        end
+
+        if (player.pflags & PF_SPINDOWN) == 0 then       -- solto: a correr
+            player.junio_carga = nil
+            player.normalspeed = max(player.normalspeed, carga)
+            -- Con la carga llena parte altiro en Dash Mode.
+            if carga >= TOPE then player.junio_racha = RACHA end
+            P_InstaThrust(mo, mo.angle, FixedMul(carga, mo.scale))
+            S_StartSound(mo, sfx_plrles)
+            return
+        end
+
+        if (player.cmd.buttons & BT_JUMP) ~= 0 then      -- cambia a Spindash
+            player.junio_carga = nil
+            player.pflags = player.pflags
+                | PF_JUMPDOWN|PF_STARTDASH|PF_SPINNING
+            player.dashspeed = min(carga, player.maxdash)
+            mo.state = S_PLAY_SPINDASH
+            S_StartSound(mo, sfx_spndsh)
+            return
+        end
+
+        if carga < TOPE then
+            carga = min(carga + FRACUNIT, TOPE)
+            player.junio_carga = carga
+            if carga == TOPE then S_StartSound(mo, sfx_cdfm40) end
+        end
+
+        -- Las piernas van cada vez mas rapido segun la carga.
+        local estado = S_PLAY_WALK
+        if carga == TOPE then
+            estado = S_PLAY_DASH
+        elseif carga >= TOPE/2 then
+            estado = S_PLAY_RUN
+        end
+        if mo.state ~= estado then mo.state = estado end
+        mo.tics = min(mo.tics, 2)
+
+        mo.angle = player.cmd.angleturn << 16
+        player.drawangle = mo.angle
+        player.pflags = player.pflags | PF_FULLSTASIS
+        mo.reactiontime = 1
+        polvo(player, carga)
+    end
+
+    -- Correr rapido tres segundos enciende el Dash Mode; frenar lo apaga.
+    local function dash(player)
+        local mo = player.mo
+        local base = skins[SKIN].normalspeed
+        local racha = player.junio_racha or 0
+        local enSuelo = P_IsObjectOnGround(mo)
+
+        if FixedDiv(player.speed, mo.scale) >= base - 5*FRACUNIT then
+            racha = min(racha + 1, RACHA + 3)
+            if racha == RACHA then S_StartSound(mo, sfx_s3ka2) end
+        elseif enSuelo and (player.pflags & PF_SPINNING) == 0 then
+            racha = max(racha - 3, 0)
+        end
+        player.junio_racha = racha
+
+        if racha < RACHA then
+            normal(player)
+            if mo.state == S_PLAY_DASH then mo.state = S_PLAY_RUN end
+            return
+        end
+
+        player.normalspeed = min(max(player.normalspeed, base)
+            + FRACUNIT/5, TOPE)
+        -- Con turbo salta un cuarto mas alto, de a poco.
+        player.jumpfactor = min(player.jumpfactor + FRACUNIT/300,
+            5*skins[SKIN].jumpfactor/4)
+        player.charflags = player.charflags | SF_RUNONWATER
+        P_SpawnGhostMobj(mo).fuse = 2
+
+        if enSuelo and (player.pflags & (PF_SPINNING|PF_JUMPED)) == 0 then
+            if mo.state ~= S_PLAY_DASH then mo.state = S_PLAY_DASH end
+            polvo(player, 26*FRACUNIT)
+        end
+    end
+
+    -- Para decidir que se queda: fonojunio, fonojunio dash, fonojunio tope 80
+    COM_AddCommand("fonojunio", function(player, cual, valor)
+        cual = string.lower(tostring(cual or ""))
+
+        if usa[cual] ~= nil then
+            usa[cual] = not usa[cual]
+        elseif cual == "tope" and tonumber(valor) ~= nil then
+            TOPE = max(36, min(80, tonumber(valor)))*FRACUNIT
+        end
+
+        for _, nombre in ipairs({"peelout", "dash"}) do
+            CONS_Printf(player, nombre .. ": "
+                .. (usa[nombre] and "SI" or "NO"))
+        end
+        CONS_Printf(player, "tope: " .. tostring(TOPE/FRACUNIT))
+    end)
+
+    addHook("ThinkFrame", function()
+        for player in players.iterate do
+            if puede(player) then
+                if player.junio_carga ~= nil then
+                    peelout(player)
+                elseif usa.dash then
+                    dash(player)
+                else
+                    player.junio_racha = 0
+                    normal(player)
+                end
+                player.junio_activo = true
+            elseif player.junio_activo and player.mo ~= nil then
+                normal(player)
+                player.junio_carga, player.junio_racha = nil, 0
+                player.junio_activo = false
+            end
+        end
+    end)
+end
+-- === FIN JUNIO SONIC ===

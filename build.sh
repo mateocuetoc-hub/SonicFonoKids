@@ -39,9 +39,10 @@ BUILD_DIR="$(mktemp -d "$(dirname "$PK3_PATH")/.fono-build.XXXXXX")"
 mkdir -p "$BUILD_DIR/Maps"
 BUILD_PK3="$BUILD_DIR/SonicFonoKids.pk3"
 
-# El bosquejo educativo fue creado originalmente como MAP01. Durante la
-# compilacion se cambia solo su marcador interno a MAPA0 para dejar libre
+# La Aventura Clasica se genera con el marcador MAP01. Durante la
+# compilacion se cambia solo ese marcador a MAPA0 para dejar libre
 # Greenflower Zone Act 1, que se usa como premio de juego libre.
+python3 Tools/generar_mapa_aventura.py --check Maps/MAP01.wad
 python3 Tools/renombrar_mapa_wad.py \
     Maps/MAP01.wad \
     "$BUILD_DIR/Maps/MAPA0.wad" \

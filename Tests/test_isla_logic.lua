@@ -19,12 +19,27 @@ fonoFlujoSesion = {mapaEducativo = 100}
 
 MT_FONO_CARPA, S_FONO_CARPA, SPR_FCRP = 6, 1, 1
 MT_FONO_PLANTA, S_FONO_PLANTA, SPR_FPLA, MT_RING = 9, 3, 3, 10
-MF_NOBLOCKMAP, MF_NOTHINK = 0, 0
+MF_NOBLOCKMAP, MF_NOTHINK, MF_SOLID = 0, 0, 2
 MT_FONO_ARBOL, S_FONO_ARBOL, SPR_FARB, MT_FONO_DIBUJO = 7, 2, 2, 8
 fonoSpriteStates = {mano = 1, pato = 2, ballena = 3, mesa = 4}
 detectives = {ordenRecorrido = {"MA", "PA", "BA", "ME"}}
-A, FF_FULLBRIGHT, MF_NOGRAVITY = 0, 0, 0
+MT_FONO_BANCA, S_FONO_BANCA, SPR_FBCO = 11, 11, 11
+MT_FONO_FAROL, S_FONO_FAROL, SPR_FFAR = 12, 12, 12
+MT_FONO_CHORRO, S_FONO_CHORRO, SPR_FFUE = 13, 13, 13
+MT_SPLISH, sfx_splish, abs = 14, 3, math.abs
+A, FF_FULLBRIGHT, FF_ANIMATE, MF_NOGRAVITY = 0, 0, 1, 0
 states, mobjinfo = {}, {}
+
+-- Los objetos y dibujos que trae SRB2 solo necesitan un numero propio.
+local propios = 100
+setmetatable(_G, {__index = function(t, nombre)
+    if type(nombre) == "string" and (nombre:find("^MT_")
+    or nombre:find("^SPR_") or nombre:find("^S_FONO")) then
+        propios = propios + 1
+        rawset(t, nombre, propios)
+        return propios
+    end
+end})
 function freeslot() end
 
 local hooks, comandos, ordenes, enSuelo, creados = {}, {}, {}, true, 0
@@ -33,14 +48,21 @@ function COM_AddCommand(nombre, f) comandos[nombre] = f end
 function COM_BufInsertText(_, texto) ordenes[#ordenes+1] = texto end
 function P_IsObjectOnGround() return enSuelo end
 function S_StartSoundAtVolume(_, sonido) assert(sonido) end
-local pasto = {tag = 500, floorpic = "FNGRASS", floorheight = 104*FRACUNIT}
+local chapuzones, marcador = 0, {}
+function S_StartSound(_, sonido)
+    assert(sonido == sfx_splish)
+    chapuzones = chapuzones + 1
+end
+hud = {disable = function(dato) marcador[dato] = false end,
+    enable = function(dato) marcador[dato] = true end}
+local pasto = {tag = 500, floorpic = "GFZFLR02", floorheight = 104*FRACUNIT}
 function R_PointInSubsector() return {sector = pasto} end
 function P_FloorzAtPos() return 104*FRACUNIT end
 function P_SetOrigin(mo, x, y, z) mo.x, mo.y, mo.z = x, y, z end
 function P_SpawnMobj(x, y, _, tipo)
     assert(x and y and tipo)
     creados = creados + 1
-    return {valid = true, renderflags = 0}
+    return {valid = true, renderflags = 0, flags = 3}
 end
 
 -- fonoIsla se declara al principio de main.lua; el resto, al final.
@@ -80,7 +102,23 @@ end
 -- Desde el menu se llega a la plaza.
 cargar(100)
 cargar(104)
-assert(mo.x == 0 and creados == 61 + 8 + 46 + 21*21 and hud() == nil)
+assert(mo.x == 0 and creados == 88 + 8 + 46 + 21*21 and hud() == nil)
+
+-- En la isla no hay puntaje, reloj ni vidas; en los demas mapas vuelven.
+assert(marcador.score == false and marcador.lives == false)
+assert(marcador.time == false and marcador.rings == nil)
+cargar(103) assert(marcador.score and marcador.lives)
+cargar(104)
+
+-- Los canteros (tag 514) tienen una flor por cuadro.
+pasto.tag, creados = 514, 0
+cargar(104) assert(creados == 88 + 8 + 46 + 18*18)
+pasto.tag = 500
+
+-- La fuente salpica una vez cada vez que se entra pisando el agua.
+enSuelo = false tics(3, 511) assert(chapuzones == 0)
+enSuelo = true tics(9, 511) assert(chapuzones == 1)
+tics(2, 510) tics(2, 511) tics(1, 510) assert(chapuzones == 2)
 
 -- Pasar corriendo o saltando por el portal no hace nada.
 tics(20, 542) assert(hud() == "EL RIO DE LAS SILABAS")
@@ -118,7 +156,7 @@ cargar(1) cargar(102) assert(fonoIsla.regreso() == "MAPA4")
 cargar(104) assert(mo.x == -2432*FRACUNIT)
 -- Abrir despues el menu no la parte de nuevo.
 antes = #ordenes
-cargar(100) assert(#ordenes == antes and not fonoIsla.viaje)
+cargar(100) assert(#ordenes == antes)
 cargar(104)
 
 -- Cada puerta del Bosque abre su silaba y se vuelve a la misma puerta.
@@ -141,9 +179,9 @@ for i, silaba in ipairs({"MA", "PA", "TODAS", "BA", "ME"}) do
     assert(mo.x == -2304*FRACUNIT and mo.y == (320*i - 128)*FRACUNIT)
 end
 
--- Si el adulto pasa por el menu, el viaje termina y se vuelve al menu.
-tics(35, 542) cargar(103) assert(fonoIsla.viaje == true)
-cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA0")
+-- Aunque el adulto pase por el menu, todo termina en la isla.
+tics(35, 542) cargar(103)
+cargar(100) cargar(103) assert(fonoIsla.regreso() == "MAPA4")
 
 -- Comandos del adulto.
 comandos.fonoisla(consoleplayer) assert(ultima() == "map MAPA4")
@@ -155,7 +193,8 @@ cargar(1) comandos.fonoisla(consoleplayer)
 cargar(104) assert(mo.x == 0)
 comandos.fonomenu(consoleplayer) assert(ultima() == "map MAPA0")
 
--- El menu y el final del rio usan la isla.
+-- El menu y el final de cada nivel usan la isla.
+assert(not src:find("VOLVER AL INICIO", 1, true))
 assert(src:find('["5"] = "MAPA4"', 1, true))
 assert(src:find('"5: ISLA FONOKIDS"', 1, true))
 local _, finales = src:gsub('"map " %.%. fonoIsla%.regreso%(%)', "")

@@ -21,6 +21,7 @@ TIERRA, PLAZA, RIO, PUENTE, CIRCUITO = 500, 510, 540, 541, 550
 FERIA, BOSQUE = 520, 530
 SENDA, MIRADOR, TOBOGAN, GRADA = 560, 561, 562, 563
 PILAR, AGUA, BORDE = 580, 590, 599
+PILETA, BROCAL, COLUMNA, JARDIN, CASA = 511, 512, 513, 514, 515
 
 COSTA = [(-1536, -3328), (-2304, -2560), (-3072, -2560), (-3840, -1792),
          (-3840, -512), (-3584, -256), (-3584, 512), (-3840, 768),
@@ -45,30 +46,56 @@ RELIEVE = [
 
 # Caminos: piso, tag y puntos por donde pasan.
 CAMINOS = [
-    ("FNCALIP", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
-    ("FNDORAD", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
+    ("DSZFLR02", RIO, [(256, 256), (1280, 1280), (3072, 1280)]),
+    ("JNGFLR15", CIRCUITO, [(0, -384), (0, -768), (384, -1152), (384, -1600),
                            (0, -1984), (0, -2816)]),
-    ("FNROJO", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
-    ("FNAZUL", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
-    ("FNAZUL", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
-    ("FNCREMA", SENDA, [(0, 384), (0, 704)]),
-    ("FNCREMA", SENDA, [(0, 640), (384, 1024)]),        # hacia la rampa
+    ("JNGFLR13", FERIA, [(-384, 0), (-896, 0), (-1920, -1024), (-3008, -1024)]),
+    ("JNGFLR16", BOSQUE, [(-256, 256), (-832, 832), (-2432, 832)]),
+    ("JNGFLR16", BOSQUE, [(-2368, 192), (-2368, 1472)]),  # frente a las puertas
+    ("JNGFLR14", SENDA, [(0, 384), (0, 704)]),
+    ("JNGFLR14", SENDA, [(0, 640), (384, 1024)]),        # hacia la rampa
 ]
 
 # Mirador: x0, y0, x1, y1, piso, tag y plano de altura (A, B, D), donde
 # z = A*x + B*y + D. Se sube por la rampa o las gradas; se baja en tobogan.
 A1, B1, T1 = 280/1408, -104/512, 384/1152
 CERRO = [
-    (-512, 1920, 256, 2432, "FNPATH", MIRADOR, (0, 0, 432)),
-    (-512, 2432, -256, 2688, "FNPATH", MIRADOR, (0, 0, 432)),
-    (256, 1024, 512, 2432, "FNCREMA", MIRADOR, (0, A1, 48 - 1024*A1)),
-    (256, 2432, 512, 2688, "FNCREMA", MIRADOR, (0, 0, 328)),
-    (-256, 2432, 256, 2688, "FNCREMA", MIRADOR, (B1, 0, 328 - 256*B1)),
+    (-512, 1920, 256, 2432, "GFZFLR15", MIRADOR, (0, 0, 432)),
+    (-512, 2432, -256, 2688, "GFZFLR15", MIRADOR, (0, 0, 432)),
+    (256, 1024, 512, 2432, "JNGFLR14", MIRADOR, (0, A1, 48 - 1024*A1)),
+    (256, 2432, 512, 2688, "JNGFLR14", MIRADOR, (0, 0, 328)),
+    (-256, 2432, 256, 2688, "JNGFLR14", MIRADOR, (B1, 0, 328 - 256*B1)),
     (-128, 768, 128, 1920, "FNTOBO", TOBOGAN, (0, T1, 48 - 768*T1)),
-    (-192, 768, -128, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
-    (128, 768, 192, 1920, "FNROJO", TOBOGAN, (0, T1, 72 - 768*T1)),
-] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "FNPLANK", GRADA,
+    (-192, 768, -128, 1920, "BRICK2", TOBOGAN, (0, T1, 72 - 768*T1)),
+    (128, 768, 192, 1920, "BRICK2", TOBOGAN, (0, T1, 72 - 768*T1)),
+] + [(-1024 + 128*i, 2048, -896 + 128*i, 2304, "WOODFLR4", GRADA,
       (0, 0, 125 + 77*i)) for i in range(4)]
+
+# Casitas de la plaza: esquina, lado del frente, techo y dibujo del frente.
+# Miden 256 de frente y 128 de fondo, con techo a dos aguas.
+CASAS = [
+    (832, -128, "oeste", "FLOWW_01", "FNCASAC"),
+    (512, -768, "norte", "SNDPILRA", "FNCASAD"),
+    (-768, -768, "norte", "BRICK2", "FNCASAR"),
+    (-960, 256, "este", "BRICK4", "FNCASAA"),
+]
+ALERO = 160                             # altura donde empieza el techo
+
+
+def casa(x, y, frente):
+    """(x0, y0, x1, y1) del suelo que ocupa una casita."""
+    return (x, y, x+256, y+128) if frente == "norte" else (x, y, x+128, y+256)
+
+
+for _x, _y, _frente, _techo, _ in CASAS:
+    _x0, _y0, _x1, _y1 = casa(_x, _y, _frente)
+    if _frente == "norte":
+        CERRO += [(_x0, _y0, _x1, _y0+C, _techo, CASA, (0, 1, ALERO-_y0)),
+                  (_x0, _y0+C, _x1, _y1, _techo, CASA, (0, -1, ALERO+_y1))]
+    else:
+        CERRO += [(_x0, _y0, _x0+C, _y1, _techo, CASA, (1, 0, ALERO-_x0)),
+                  (_x0+C, _y0, _x1, _y1, _techo, CASA, (-1, 0, ALERO+_x1))]
+
 CAUCE = [(2048, 2176), (2560, 1664), (2560, -384), (3072, -896),
          (3072, -1664), (3712, -2304)]
 PUENTE_X, PUENTE_Y = (2432, 2688), (1088, 1472)
@@ -171,10 +198,10 @@ def terreno(x, y):
 def piso(x, y):
     """(textura, tag, tipo de altura) de un punto de la isla."""
     if min(x-X0, X1-x, y-Y0, Y1-y) < 256:
-        return "FNRIO", BORDE, "mar"
+        return "LWATER1", BORDE, "mar"
     for px, py in PILARES:
         if px < x < px+C and py < y < py+C:
-            return "FNPLANK", PILAR, "pilar"
+            return "WOODFLR4", PILAR, "pilar"
     for i, (x0, y0, x1, y1, textura, tag, _) in enumerate(CERRO):
         if x0 < x < x1 and y0 < y < y1:
             return textura, tag, i
@@ -182,23 +209,29 @@ def piso(x, y):
         if max(abs(x-cx), abs(y-cy)) < 128:
             return textura, tag, "portal"
     if PUENTE_X[0] < x < PUENTE_X[1] and PUENTE_Y[0] < y < PUENTE_Y[1]:
-        return "FNPLANK", PUENTE, "tierra"
+        return "WOODFLR4", PUENTE, "tierra"
     if not en_isla(x, y):
-        return "FNRIO", AGUA, "mar"
+        return "LWATER1", AGUA, "mar"
     if distancia((x, y), CAUCE) < 135:
-        return "FNRIO", AGUA, "cauce"
+        return "LWATER1", AGUA, "cauce"
+    if abs(x) + abs(y) < C:             # la fuente de la plaza
+        return "LWATER1", COLUMNA, 104.0
     if octogonal(x, y) < 128:
-        return "FNPODIO", PLAZA, "tierra"
+        return "LWATER1", PILETA, 56.0
+    if octogonal(x, y) < 192:
+        return "BRICK3", BROCAL, 72.0
     if octogonal(x, y) < 512:
-        return "FNPATH", PLAZA, "tierra"
+        return "GFZFLR15", PLAZA, "tierra"
     if abs(x) < SALIDA[0] and SALIDA[1] < y < SALIDA[2]:
         return "FNMETA", CIRCUITO, "tierra"
     for textura, tag, puntos in CAMINOS:
         if distancia((x, y), puntos) < 180:
             return textura, tag, "tierra"
+    if octogonal(x, y) < 576:           # cantero de flores
+        return "GFZFLR10", JARDIN, "cantero"
     if distancia((x, y), COSTA, True) < 270:
-        return "FNTRACK", TIERRA, "tierra"
-    return "FNGRASS", TIERRA, "tierra"
+        return "SANDFLR", TIERRA, "tierra"
+    return "GFZFLR02", TIERRA, "tierra"
 
 
 def altura(x, y, tipo):
@@ -209,8 +242,10 @@ def altura(x, y, tipo):
         return MAR
     if tipo == "pilar":
         return terreno(x, y) + 256
-    if tipo == "portal":
+    if tipo in ("portal", "cantero"):
         return terreno(x, y) + 16
+    if isinstance(tipo, float):         # la fuente
+        return tipo
     if tipo == "cauce":
         # El agua va siempre 24 bajo la orilla: se sale caminando.
         return max(terreno(x, y) - HONDO, MAR)
@@ -377,9 +412,23 @@ def arco(a, b):
     return None
 
 
+def fachada(a, b):
+    """(dibujo, corrimiento de cada cara) del muro de una casita."""
+    x, y = (a[0]+b[0])/2, (a[1]+b[1])/2
+    for cx, cy, frente, _, dibujo in CASAS:
+        x0, y0, x1, y1 = casa(cx, cy, frente)
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            eje = 0 if a[1] == b[1] else 1
+            p, q = ((x0, x1), (y0, y1))[eje]
+            if y in (y0, y1) if frente != "norte" else x in (x0, x1):
+                dibujo = "FNCASAL"
+            return dibujo, [abs(u[eje] - (q if u[eje] > v[eje] else p))
+                            for u, v in ((a, b), (b, a))]
+
+
 def cosas():
-    """Inicio del jugador, mirando hacia el camino del Rio."""
-    return [(0, 0, 45, 1)]
+    """Inicio del jugador, mirando hacia la fuente y el Mirador."""
+    return [(0, -320, 90, 1)]
 
 
 def bloque(nombre, **campos):
@@ -434,7 +483,9 @@ def crear_mapa():
             campos |= dict(xpanningfloor=float(-cx % 256),
                            ypanningfloor=float(cy % 256))
         texto.append(bloque(
-            "sector", heightfloor=round(a*punto[0] + b*punto[1] + d),
+            # En las casitas, el dibujo del muro parte desde el alero.
+            "sector", heightfloor=ALERO if suelo[1] == CASA
+            else round(a*punto[0] + b*punto[1] + d),
             heightceiling=TECHO, texturefloor=suelo[0],
             textureceiling="F_SKY1", lightlevel=255, id=suelo[1], **campos))
 
@@ -454,8 +505,14 @@ def crear_mapa():
                        - caras[1][2][0]*x - caras[1][2][1]*y - caras[1][2][2])
                    > 0.01 for x, y in (a, b)):
                 muro = ("FNDRSIDE" if tags & TAGS_PORTAL
-                        and PILAR not in tags else "FNPKWALL")
+                        and PILAR not in tags else "GFZBLOCK")
+                if tags & {PILETA, BROCAL, COLUMNA}:
+                    muro = "CSPECW1S"
                 extra = [dict(texturebottom=muro)] * 2
+                if CASA in tags:
+                    muro, corridos = fachada(a, b)
+                    extra = [dict(texturebottom=muro, offsetx=corrido)
+                             for corrido in corridos]
             dibujo = arco(a, b)
             if dibujo:
                 campos["midpeg"] = True

@@ -20,8 +20,8 @@ function COM_AddCommand(nombre, fn) commands[nombre] = fn end
 function CONS_Printf(_, texto) mensajes[#mensajes+1] = texto end
 local sonidos, ordenes = {}, {}
 fonoTeclasProduccion = {["1"]="1", ["2"]="2", KEYPAD1="1"}
-fonoIsla = {viaje = false}
-function fonoIsla.regreso() return fonoIsla.viaje and "MAPA4" or "MAPA0" end
+fonoIsla = {}
+function fonoIsla.regreso() return "MAPA4" end
 
 function S_StartSoundAtVolume(_, sonido)
     sonidos[sonido] = (sonidos[sonido] or 0) + 1
@@ -251,7 +251,7 @@ assert(pulsar("1") == nil and #ordenes == 0)
 
 leveltime = leveltime + 5*TICRATE
 assert(hudcontiene("1 - CORRER DE NUEVO"))
-assert(hudcontiene("2 - VOLVER AL INICIO"))
+assert(hudcontiene("2 - VOLVER A LA ISLA"))
 assert(hudcontiene("TIEMPO TOTAL: 0:09.00"))
 assert(cmd().forwardmove == 0)
 
@@ -265,16 +265,12 @@ assert(not hudcontiene("NUEVO RECORD!"))
 assert(hudcontiene("RECORD: 0:09.00"))
 leveltime = leveltime + 5*TICRATE
 assert(pulsar("2") == true)
-assert(#ordenes == 2 and ordenes[2] == "map MAPA0")
+assert(#ordenes == 2 and ordenes[2] == "map MAPA4")
 
--- Si vino desde la isla, vuelve a la isla.
-fonoIsla.viaje = true
 carreraDe(4)
 leveltime = leveltime + 5*TICRATE
-assert(hudcontiene("2 - VOLVER A LA ISLA"))
-assert(not hudcontiene("2 - VOLVER AL INICIO"))
 assert(pulsar("2") == true and ordenes[3] == "map MAPA4")
-fonoIsla.viaje = false
+
 print("OK celebracion, record y menu")
 
 empezar()
@@ -444,17 +440,6 @@ local function premio(tecla, fase)
     return usada, table.concat(llamadas, ","), ordenes[1]
 end
 
--- La meta no puede cambiar de mapa sola mientras se elige el premio.
-SSF_EXIT, fonoMapaAventura = 4, {sectorMeta=160}
-local meta, otro = {tag=160, specialflags=5}, {tag=150, specialflags=4}
-sectors = {iterate=function(_, previo)
-    if previo == nil then return meta end
-    if previo == meta then return otro end
-end}
-gamemap = 100
-hooks.MapLoad()
-assert(meta.specialflags == 1 and otro.specialflags == 4)
-
 local usada, hizo, orden = premio("2")
 assert(usada and hizo == "resumen" and orden == "map MAPA2")
 assert(fonoFlujoSesion.fase == "cambiando_juego")
@@ -507,12 +492,8 @@ for _,caso in ipairs({{nil, 300, 60}, {{indice=4}, 300, 300}, {nil, 600, 120}}) 
 end
 detectives.recorrido = nil
 
--- El 2 vuelve al menu, o a la isla si vino desde alla.
-for _,viaje in ipairs({false, true}) do
-    sesion, ordenes = {}, {}
-    fonoIsla.viaje = viaje
-    assert(pulsar("2") == true and #ordenes == 1)
-    assert(ordenes[1] == (viaje and "map MAPA4" or "map MAPA0"))
-end
-fonoIsla.viaje = false
+-- El 2 vuelve a la isla.
+sesion, ordenes = {}, {}
+assert(pulsar("2") == true and #ordenes == 1)
+assert(ordenes[1] == "map MAPA4")
 print("OK premios")
